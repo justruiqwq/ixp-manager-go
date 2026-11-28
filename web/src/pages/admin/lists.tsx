@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { get } from "@/lib/api";
 import type { UserListRow, RouterRow, SwitchRow, VlanRow } from "@/lib/types";
@@ -8,6 +8,8 @@ import { PageHeader, DataTable, SearchInput, StatusBadge, EmptyState } from "@/c
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatDate, formatRelative, ROUTER_TYPE, PRIVS_SHORT, formatMac } from "@/lib/format";
 import { t } from "@/i18n";
+import { EntityDialog, NewButton, RowActions, deleteEntity } from "@/components/app/entity-dialog";
+import { RouterFormDialog, SwitchFormDialog, SimpleEntityDialog } from "@/pages/admin/infra-forms";
 
 // ---------------------------------------------------------------------------
 // Users
@@ -41,6 +43,9 @@ export function UsersPage() {
 // ---------------------------------------------------------------------------
 
 export function RoutersPage() {
+  const qc = useQueryClient();
+  const [dialog, setDialog] = useState<Record<string, unknown> | "new" | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ["routers"] });
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [type, setType] = useState("all");
@@ -60,13 +65,14 @@ export function RoutersPage() {
   ];
   return (
     <>
-      <PageHeader title={t("Routers")} description={t("Route servers, route collectors and AS112 services.")} />
-      <DataTable columns={columns} data={rows} onRowClick={(r) => navigate(`/admin/routers/${r.id}`)} empty={<EmptyState title={t("No routers")} />} toolbar={
+      <PageHeader title={t("Routers")} description={t("Route servers, route collectors and AS112 services.")} actions={<NewButton label={t("New router")} onClick={() => setDialog("new")} />} />
+      <DataTable columns={[...columns, { id: "actions", header: "", enableSorting: false, cell: ({ row }) => <RowActions onEdit={() => setDialog(row.original as unknown as Record<string, unknown>)} onDelete={async () => { if (await deleteEntity(`/api/v4/ui/routers/${row.original.id}/delete`, t("router"))) refresh(); }} /> }]} data={rows} onRowClick={(r) => navigate(`/admin/routers/${r.id}`)} empty={<EmptyState title={t("No routers")} />} toolbar={
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={q} onChange={setQ} placeholder={t("Filter by handle, name or IP…")} />
           <Select value={type} onValueChange={setType}><SelectTrigger className="h-8 w-44"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{t("All types")}</SelectItem>{Object.entries(ROUTER_TYPE).map(([k, v]) => <SelectItem key={k} value={k}>{t(v)}</SelectItem>)}</SelectContent></Select>
         </div>
       } />
+      <RouterFormDialog open={dialog !== null} router={dialog === "new" ? null : dialog} onClose={() => setDialog(null)} />
     </>
   );
 }
@@ -76,6 +82,8 @@ export function RoutersPage() {
 // ---------------------------------------------------------------------------
 
 export function SwitchesPage() {
+  const qc = useQueryClient();
+  const [dialog, setDialog] = useState<Record<string, unknown> | "new" | null>(null);
   const [q, setQ] = useState("");
   const [infra, setInfra] = useState("all");
   const { data } = useQuery<SwitchRow[]>({ queryKey: ["switches", infra], queryFn: () => get<SwitchRow[]>("/api/v4/ui/switches", { infrastructure: infra === "all" ? undefined : infra }) });
@@ -95,13 +103,14 @@ export function SwitchesPage() {
   ];
   return (
     <>
-      <PageHeader title={t("Switches")} description={t("Peering LAN switches and their SNMP polling state.")} />
-      <DataTable columns={columns} data={rows} empty={<EmptyState title={t("No switches")} />} toolbar={
+      <PageHeader title={t("Switches")} description={t("Peering LAN switches and their SNMP polling state.")} actions={<NewButton label={t("New switch")} onClick={() => setDialog("new")} />} />
+      <DataTable columns={[...columns, { id: "actions", header: "", enableSorting: false, cell: ({ row }) => <RowActions onEdit={() => setDialog(row.original as unknown as Record<string, unknown>)} onDelete={async () => { if (await deleteEntity(`/api/v4/ui/switches/${row.original.id}/delete`, t("switch"))) qc.invalidateQueries({ queryKey: ["switches"] }); }} /> }]} data={rows} empty={<EmptyState title={t("No switches")} />} toolbar={
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={q} onChange={setQ} placeholder={t("Filter by name, hostname, vendor…")} />
           <Select value={infra} onValueChange={setInfra}><SelectTrigger className="h-8 w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{t("All infrastructures")}</SelectItem></SelectContent></Select>
         </div>
       } />
+      <SwitchFormDialog open={dialog !== null} sw={dialog === "new" ? null : dialog} onClose={() => setDialog(null)} />
     </>
   );
 }
@@ -111,6 +120,8 @@ export function SwitchesPage() {
 // ---------------------------------------------------------------------------
 
 export function VlansPage() {
+  const qc = useQueryClient();
+  const [dialog, setDialog] = useState<Record<string, unknown> | "new" | null>(null);
   const [q, setQ] = useState("");
   const { data } = useQuery<VlanRow[]>({ queryKey: ["vlans"], queryFn: () => get<VlanRow[]>("/api/v4/ui/vlans") });
   const rows = useMemo(() => (data ?? []).filter((v) => !q || [v.name, v.config_name ?? "", String(v.number)].some((f) => f.toLowerCase().includes(q.toLowerCase()))), [data, q]);
@@ -127,8 +138,9 @@ export function VlansPage() {
   ];
   return (
     <>
-      <PageHeader title={t("VLANs")} description={t("Peering and private VLANs.")} />
-      <DataTable columns={columns} data={rows} empty={<EmptyState title={t("No VLANs")} />} toolbar={<SearchInput value={q} onChange={setQ} />} />
+      <PageHeader title={t("VLANs")} description={t("Peering and private VLANs.")} actions={<NewButton label={t("New VLAN")} onClick={() => setDialog("new")} />} />
+      <DataTable columns={[...columns, { id: "actions", header: "", enableSorting: false, cell: ({ row }) => <RowActions onEdit={() => setDialog(row.original as unknown as Record<string, unknown>)} onDelete={async () => { if (await deleteEntity(`/api/v4/ui/vlans/${row.original.id}/delete`, t("VLAN"))) qc.invalidateQueries({ queryKey: ["vlans"] }); }} /> }]} data={rows} empty={<EmptyState title={t("No VLANs")} />} toolbar={<SearchInput value={q} onChange={setQ} />} />
+      <SimpleEntityDialog entity="vlans" open={dialog !== null} row={dialog === "new" ? null : dialog} onClose={() => { setDialog(null); qc.invalidateQueries({ queryKey: ["vlans"] }); }} />
     </>
   );
 }

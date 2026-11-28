@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { get } from "@/lib/api";
 import { PageHeader, DataTable, SearchInput, EmptyState, StatusBadge, CardSection, DetailList } from "@/components/app/page";
@@ -10,24 +10,39 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/context/session";
 import { formatBytes, formatMac, formatSpeed, formatDate, PI_STATUS, SWITCHPORT_TYPE } from "@/lib/format";
 import { InterfaceCard } from "@/pages/dashboard";
 import { t } from "@/i18n";
+import { NewButton, RowActions, deleteEntity } from "@/components/app/entity-dialog";
+import { SimpleEntityDialog } from "@/pages/admin/infra-forms";
 
 // A generic keyed list page driven by a column spec. Each simple entity
 // (locations, cabinets, vendors, …) is described declaratively.
-export function SimpleListPage<T extends { id: number }>({ title, description, endpoint, columns, filterFields }: {
+export function SimpleListPage<T extends { id: number }>({ title, description, endpoint, columns, filterFields, entity, createLabel }: {
   title: string; description: string; endpoint: string; columns: ColumnDef<T, unknown>[]; filterFields: (row: T) => (string | number | null | undefined)[];
+  /** Entity key for the generic create/edit dialog (e.g. "locations"). */
+  entity?: string; createLabel?: string;
 }) {
+  const qc = useQueryClient();
   const [q, setQ] = useState("");
+  const [dialog, setDialog] = useState<Record<string, unknown> | "new" | null>(null);
   const { data, isLoading } = useQuery<T[]>({ queryKey: [endpoint], queryFn: () => get<T[]>(endpoint) });
-  const rows = useMemo(() => (data ?? []).filter((r) => !q || filterFields(r).some((f) => f !== null && f !== undefined && String(f).toLowerCase().includes(q.toLowerCase()))), [data, q, filterFields]);
+  const rows = useMemo(() => (data ?? []).filter((r) => !q || filterFields(r).some((f) => f !== null && f !== undefined && String(f).toLowerCase().includes(q.toLowerCase()))), [data, q, filterFields])
+  const refresh = () => qc.invalidateQueries({ queryKey: [endpoint] });
+  const cols: ColumnDef<T, unknown>[] = entity
+    ? [...columns, { id: "actions", header: "", enableSorting: false, cell: ({ row }: any) => (
+        <RowActions
+          onEdit={() => setDialog(row.original as Record<string, unknown>)}
+          onDelete={async () => { if (await deleteEntity(`${endpoint}/${row.original.id}/delete`, title.toLowerCase().replace(/s$/, ""))) refresh(); }}
+        />
+      ) }]
+    : columns;
   return (
     <>
-      <PageHeader title={title} description={description} />
-      <DataTable columns={columns} data={rows} empty={<EmptyState title={isLoading ? t("Loading…") : t("No records")} />} toolbar={<SearchInput value={q} onChange={setQ} />} />
+      <PageHeader title={title} description={description} actions={entity ? <NewButton label={createLabel ?? t("New")} onClick={() => setDialog("new")} /> : undefined} />
+      <DataTable columns={cols} data={rows} empty={<EmptyState title={isLoading ? t("Loading…") : t("No records")} />} toolbar={<SearchInput value={q} onChange={setQ} />} />
+      {entity && <SimpleEntityDialog entity={entity} open={dialog !== null} row={dialog === "new" ? null : dialog} onClose={() => { setDialog(null); refresh(); }} />}
     </>
   );
 }
@@ -36,6 +51,7 @@ export const LocationsPage = () => (
   <SimpleListPage
     title={t("Facilities")} description={t("Data centre locations where your equipment is hosted.")}
     endpoint="/api/v4/ui/locations"
+    entity="locations" createLabel={t("New facility")}
     filterFields={(r: any) => [r.name, r.shortname, r.city, r.country, r.tag]}
     columns={[
       { accessorKey: "name", header: t("Name"), cell: ({ row }: any) => <span className="font-medium">{row.original.name}{row.original.pdb_facility_id ? <Badge variant="outline" className="ml-2">{t("PeeringDB")}{row.original.pdb_facility_id}</Badge> : null}</span> },
@@ -54,6 +70,7 @@ export const CabinetsPage = () => (
   <SimpleListPage
     title={t("Racks")} description={t("Equipment racks (cabinets) within facilities.")}
     endpoint="/api/v4/ui/cabinets"
+    entity="cabinets" createLabel={t("New rack")}
     filterFields={(r: any) => [r.name, r.colocation, r.Location?.name, r.type]}
     columns={[
       { accessorKey: "name", header: t("Name"), cell: ({ row }: any) => <span className="font-medium">{row.original.name}</span> },
@@ -70,6 +87,7 @@ export const VendorsPage = () => (
   <SimpleListPage
     title={t("Vendors")} description={t("Equipment vendors.")}
     endpoint="/api/v4/ui/vendors"
+    entity="vendors" createLabel={t("New vendor")}
     filterFields={(r: any) => [r.name, r.shortname, r.nagios_name, r.bundle_name]}
     columns={[
       { accessorKey: "name", header: t("Name"), cell: ({ row }: any) => <span className="font-medium">{row.original.name}</span> },
@@ -84,6 +102,7 @@ export const InfrastructuresPage = () => (
   <SimpleListPage
     title={t("Infrastructures")} description={t("Peering LAN infrastructures (an IXP may host several).")}
     endpoint="/api/v4/ui/infrastructures"
+    entity="infrastructures" createLabel={t("New infrastructure")}
     filterFields={(r: any) => [r.name, r.shortname, r.country]}
     columns={[
       { accessorKey: "name", header: t("Name"), cell: ({ row }: any) => <span className="font-medium">{row.original.name}{row.original.isPrimary ? <Badge variant="outline" className="ml-2">{t("primary")}</Badge> : null}{row.original.exclude_from_ixf_export ? <Badge variant="outline" className="ml-2">{t("not exported")}</Badge> : null}</span> },
@@ -100,6 +119,7 @@ export const IrrdbConfigsPage = () => (
   <SimpleListPage
     title={t("IRRDB sources")} description={t("IRR database sources used to resolve member AS-SETs.")}
     endpoint="/api/v4/ui/irrdb-configs"
+    entity="irrdb-configs" createLabel={t("New IRRDB source")}
     filterFields={(r: any) => [r.host, r.source, r.notes]}
     columns={[
       { accessorKey: "source", header: t("Source"), cell: ({ row }: any) => <span className="font-medium">{row.original.source}</span> },

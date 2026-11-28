@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Copy, Download, Pause, Play, RefreshCw } from "lucide-react";
+import { ArrowLeft, Copy, Download, Pause, Pencil, Play, RefreshCw } from "lucide-react";
 import { get, post } from "@/lib/api";
 import type { RouterRow } from "@/lib/types";
 import { PageHeader, StatusBadge, DetailList, CardSection } from "@/components/app/page";
@@ -12,9 +12,11 @@ import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { formatDate, formatRelative } from "@/lib/format";
 import { t } from "@/i18n";
+import { RouterFormDialog } from "@/pages/admin/infra-forms";
 
 export function RouterDetailPage() {
   const { id } = useParams();
+  const [editing, setEditing] = useState(false);
   const { data: routers } = useQuery<RouterRow[]>({ queryKey: ["routers"], queryFn: () => get<RouterRow[]>("/api/v4/ui/routers") });
   const r = routers?.find((x) => String(x.id) === id);
   const [config, setConfig] = useState<string | null>(null);
@@ -53,6 +55,7 @@ export function RouterDetailPage() {
         actions={
           <>
             <Button variant="outline" size="sm" asChild><Link to="/admin/routers"><ArrowLeft />{t("Back")}</Link></Button>
+            <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil />{t("Edit")}</Button>
             {r.pause_updates ? <Button size="sm" variant="outline" onClick={() => action("resume", "Updates resumed")}><Play />{t("Resume updates")}</Button> : <Button size="sm" variant="outline" onClick={() => action("pause", "Updates paused")}><Pause />{t("Pause updates")}</Button>}
             <Button size="sm" variant="outline" onClick={() => action("updated", "Marked as updated")}><RefreshCw />{t("Mark updated")}</Button>
           </>
@@ -104,6 +107,7 @@ export function RouterDetailPage() {
           <pre className="max-h-[36rem] overflow-auto rounded-md bg-muted p-4 font-mono text-xs leading-5">{config}</pre>
         </CardSection>
       )}
+      <RouterFormDialog open={editing} router={r as unknown as Record<string, unknown>} onClose={() => setEditing(false)} />
     </>
   );
 }

@@ -111,10 +111,15 @@ tools/i18n-*.py/mjs Chinese dictionary generator / t() codemod
   member-facing port view. Files are stored sharded under `<base>/storage/files/ppp/x/y/<sha256>`.
 * **Customer forms**: create / edit (Customer\Store validation rules incl. phone, AS-macro and
   shortname rules, reseller mode) and billing & registration details.
+* **Infrastructure object CRUD** (schema-driven dialogs): routers (StoreRouter rules — handle
+  normalisation, unique handle, IPv4/IPv6 by protocol, Bird's Eye URL + LG privilege, template
+  list, ASN32 warning), switches (StoreSwitcher rules, "in use" guard on delete), VLANs
+  (duplicate name/tag per infrastructure), facilities, racks, vendors, infrastructures and IRRDB
+  sources — each with upstream-equivalent validation and referential "in use" checks.
 
 ## Not yet ported
 
 The validation suites (`validator:run` covers the core checks only), patch-panel LoA emails
-(`EmailController`), customer logo upload, welcome emails, contact / console-server /
-customer-equipment CRUD screens, and the virtual-interface provisioning wizard (interfaces are
-provisioned through API v4 as before).
+(`EmailController`), customer logo upload, welcome emails, user / contact / core-bundle /
+console-server / customer-equipment CRUD screens, and the virtual-interface provisioning wizard
+(interfaces are provisioned through API v4 as before).

@@ -1,0 +1,226 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, get } from "@/lib/api";
+import { toast } from "sonner";
+import { t } from "@/i18n";
+import { EntityDialog, f, type EntityField, type EntityValues } from "@/components/app/entity-dialog";
+
+// Create / edit dialogs for the infrastructure objects (routers, switches,
+// VLANs, facilities, racks, vendors, infrastructures, IRRDB sources). The
+// backend mirrors the upstream Store* request rules.
+
+function opts(map: Record<string, string> | undefined, numeric: boolean): { value: string; label: string }[] {
+  if (!map) return [];
+  return Object.entries(map).map(([k, v]) => ({ value: numeric ? String(Number(k)) : k, label: v }));
+}
+
+// ---------------------------------------------------------------------------
+// Routers
+// ---------------------------------------------------------------------------
+
+interface RouterOpts {
+  vlans: { id: number; name: string }[];
+  routers: { id: number; name: string }[];
+  protocols: Record<string, string>;
+  types: Record<string, string>;
+  softwares: Record<string, string>;
+  api_types: Record<string, string>;
+  privileges: Record<string, string>;
+  templates: string[];
+}
+
+export function RouterFormDialog({ open, onClose, router }: { open: boolean; onClose: () => void; router?: Record<string, unknown> | null }) {
+  const qc = useQueryClient();
+  const { data } = useQuery<RouterOpts>({ queryKey: ["router-form"], queryFn: () => get<RouterOpts>("/api/v4/ui/routers/form"), enabled: open });
+  const fields: EntityField[] = [
+    f("handle", "Handle", { required: true, maxLength: 255, mono: true, help: t("Lowercase letters, digits and dashes only (e.g. rs1-lan1-ipv4). Used to fetch the configuration.") }),
+    f("vlan_id", "VLAN", { type: "select", required: true, options: (data?.vlans ?? []).map((v) => ({ value: String(v.id), label: v.name })) }),
+    f("protocol", "Protocol", { type: "select", required: true, options: opts(data?.protocols, true) }),
+    f("type", "Type", { type: "select", required: true, options: opts(data?.types, true) }),
+    f("name", "Name", { required: true, maxLength: 255 }),
+    f("shortname", "Short name", { required: true, maxLength: 30 }),
+    f("router_id", "Router ID (IPv4)", { required: true, mono: true }),
+    f("peering_ip", "Peering IP", { required: true, mono: true }),
+    f("asn", "ASN", { required: true }),
+    f("software", "Software", { type: "select", required: true, options: opts(data?.softwares, true) }),
+    f("template", "Template", { required: true, wide: true, mono: true, help: t("One of the supported templates, e.g. api/v4/router/server/bird2-2025/standard") }),
+    f("mgmt_host", "Management host", { required: true, maxLength: 255, mono: true }),
+    f("pair_id", "Paired router (IPv4/IPv6)", { type: "select", options: (data?.routers ?? []).map((v) => ({ value: String(v.id), label: v.name })) }),
+    f("api_type", "API type", { type: "select", required: true, options: opts(data?.api_types, true) }),
+    f("api", "API URL", { mono: true, placeholder: "https://birdseye.example.net/api", help: t("Bird's Eye API endpoint (without a trailing slash).") }),
+    f("lg_access", "Looking glass access", { type: "select", options: opts(data?.privileges, true), help: t("Minimum privilege to use the looking glass for this router.") }),
+    f("software_version", "Software version", { maxLength: 255 }),
+    f("operating_system", "Operating system", { maxLength: 255 }),
+    f("operating_system_version", "OS version", { maxLength: 255 }),
+    f("quarantine", "Quarantine", { type: "checkbox", help: t("Only quarantined interfaces are configured on this router.") }),
+    f("bgp_lc", "BGP large communities", { type: "checkbox" }),
+    f("rpki", "RPKI", { type: "checkbox" }),
+    f("rfc1997_passthru", "RFC1997 passthru", { type: "checkbox" }),
+    f("skip_md5", "Skip MD5", { type: "checkbox" }),
+  ];
+  const submit = async (v: EntityValues) => {
+    const body = { ...v, asn: Number(v.asn) || 0, protocol: Number(v.protocol) || 0, type: Number(v.type) || 0, software: Number(v.software) || 0, api_type: Number(v.api_type) || 0, lg_access: Number(v.lg_access) || 0, vlan_id: Number(v.vlan_id) || 0, pair_id: Number(v.pair_id) || 0 };
+    const r = await api<{ message: string; warning?: string }>("/api/v4/ui/routers" + (router ? `/${router.id}` : ""), { method: "POST", body });
+    toastMsg(t(r.message ?? ""), r.warning ? t(r.warning) : undefined);
+    qc.invalidateQueries({ queryKey: ["routers"] });
+    qc.invalidateQueries({ queryKey: ["router", String(router?.id ?? "")] });
+  };
+  return <EntityDialog open={open} onOpenChange={(o) => !o && onClose()} title={router ? t("Edit router {name}", { name: String(router.handle) }) : t("New router")} fields={fields} initial={router ?? {}} onSubmit={submit} submitLabel={router ? t("Save") : t("Create")} />;
+}
+
+// ---------------------------------------------------------------------------
+// Switches
+// ---------------------------------------------------------------------------
+
+interface SwitchOpts {
+  vendors: { id: number; name: string }[];
+  cabinets: { id: number; name: string }[];
+  infrastructures: { id: number; name: string }[];
+}
+
+export function SwitchFormDialog({ open, onClose, sw }: { open: boolean; onClose: () => void; sw?: Record<string, unknown> | null }) {
+  const qc = useQueryClient();
+  const { data } = useQuery<SwitchOpts>({ queryKey: ["switch-form"], queryFn: () => get<SwitchOpts>("/api/v4/ui/switches/form"), enabled: open });
+  const fields: EntityField[] = [
+    f("name", "Name", { required: true, maxLength: 255 }),
+    f("hostname", "Hostname", { required: true, maxLength: 255, mono: true }),
+    f("cabinetid", "Rack", { type: "select", required: true, options: (data?.cabinets ?? []).map((v) => ({ value: String(v.id), label: v.name })) }),
+    f("vendorid", "Vendor", { type: "select", required: true, options: (data?.vendors ?? []).map((v) => ({ value: String(v.id), label: v.name })) }),
+    f("infrastructure", "Infrastructure", { type: "select", required: true, options: (data?.infrastructures ?? []).map((v) => ({ value: String(v.id), label: v.name })) }),
+    f("snmppasswd", "SNMP community", { maxLength: 255, mono: true, help: t("SNMP v2c community string; leave empty to disable polling.") }),
+    f("ipv4addr", "IPv4 address", { mono: true }),
+    f("ipv6addr", "IPv6 address", { mono: true }),
+    f("model", "Model", { maxLength: 255 }),
+    f("asn", "ASN", { help: t("Optional; e.g. the switch's loopback ASN.") }),
+    f("loopback_ip", "Loopback IP", { maxLength: 39, mono: true }),
+    f("loopback_name", "Loopback name", { maxLength: 255 }),
+    f("mgmt_mac_address", "Management MAC", { maxLength: 17, mono: true }),
+    f("os", "Operating system", { maxLength: 255 }),
+    f("osVersion", "OS version", { maxLength: 255 }),
+    f("serialNumber", "Serial number", { maxLength: 255 }),
+    f("notes", "Notes", { type: "textarea", wide: true }),
+    f("active", "Active", { type: "checkbox" }),
+    f("poll", "Poll via SNMP", { type: "checkbox" }),
+  ];
+  const submit = async (v: EntityValues) => {
+    const body = { ...v, cabinetid: Number(v.cabinetid) || 0, vendorid: Number(v.vendorid) || 0, infrastructure: Number(v.infrastructure) || 0, asn: Number(v.asn) || 0 };
+    const r = await api<{ message: string }>("/api/v4/ui/switches" + (sw ? `/${sw.id}` : ""), { method: "POST", body });
+    toastMsg(t(r.message ?? ""));
+    qc.invalidateQueries({ queryKey: ["switches"] });
+  };
+  return <EntityDialog open={open} onOpenChange={(o) => !o && onClose()} title={sw ? t("Edit switch {name}", { name: String(sw.name ?? "") }) : t("New switch")} fields={fields} initial={sw ?? { active: true, poll: true }} onSubmit={submit} submitLabel={sw ? t("Save") : t("Create")} />;
+}
+
+// ---------------------------------------------------------------------------
+// Simple entities
+// ---------------------------------------------------------------------------
+
+const SIMPLE: Record<string, { title: string; create: string; fields: EntityField[] }> = {
+  vlans: {
+    title: "VLAN", create: "New VLAN",
+    fields: [
+      f("name", "Name", { required: true, maxLength: 255 }),
+      f("number", "Tag", { required: true, help: t("802.1Q tag (1-4096).") }),
+      f("config_name", "Config name", { required: true, maxLength: 32, mono: true, help: t("Letters, numbers, dashes and underscores; used in router configurations.") }),
+      f("infrastructureid", "Infrastructure", { type: "select", required: true, optionsEndpoint: "/api/v4/ui/infrastructures", optionLabel: "name" }),
+      f("private", "Private VLAN", { type: "checkbox" }),
+      f("peering_matrix", "Peering matrix", { type: "checkbox" }),
+      f("peering_manager", "Peering manager", { type: "checkbox" }),
+      f("export_to_ixf", "Export to IX-F", { type: "checkbox" }),
+      f("notes", "Notes", { type: "textarea", wide: true }),
+    ],
+  },
+  locations: {
+    title: "Facility", create: "New facility",
+    fields: [
+      f("name", "Name", { required: true, maxLength: 255 }),
+      f("shortname", "Short name", { required: true, maxLength: 255 }),
+      f("tag", "Tag", { required: true, maxLength: 255 }),
+      f("city", "City", { required: true, maxLength: 50 }),
+      f("country", "Country", { required: true, maxLength: 2, placeholder: "IE", help: t("ISO 3166-1 alpha-2 code.") }),
+      f("address", "Address", { maxLength: 255, wide: true }),
+      f("nocphone", "NOC phone", { maxLength: 25 }),
+      f("nocemail", "NOC email", { maxLength: 255 }),
+      f("nocfax", "NOC fax", { maxLength: 25 }),
+      f("officephone", "Office phone", { maxLength: 25 }),
+      f("officeemail", "Office email", { maxLength: 255 }),
+      f("officefax", "Office fax", { maxLength: 25 }),
+      f("pdb_facility_id", "PeeringDB facility ID"),
+      f("notes", "Notes", { type: "textarea", wide: true }),
+    ],
+  },
+  cabinets: {
+    title: "Rack", create: "New rack",
+    fields: [
+      f("name", "Name", { required: true, maxLength: 255 }),
+      f("locationid", "Facility", { type: "select", required: true, optionsEndpoint: "/api/v4/ui/locations", optionLabel: "name" }),
+      f("colocation", "Colocation", { required: true, maxLength: 255, help: t("Colocation provider / reference.") }),
+      f("height", "Height (U)"),
+      f("u_counts_from", "U count from", { type: "select", required: true, options: [{ value: "1", label: t("Top") }, { value: "2", label: t("Bottom") }] }),
+      f("type", "Type", { maxLength: 255 }),
+      f("notes", "Notes", { type: "textarea", wide: true }),
+    ],
+  },
+  vendors: {
+    title: "Vendor", create: "New vendor",
+    fields: [
+      f("name", "Name", { required: true, maxLength: 255 }),
+      f("shortname", "Short name", { required: true, maxLength: 255 }),
+      f("nagios_name", "Nagios name", { maxLength: 255 }),
+      f("bundle_name", "Bundle name", { maxLength: 255 }),
+    ],
+  },
+  infrastructures: {
+    title: "Infrastructure", create: "New infrastructure",
+    fields: [
+      f("name", "Name", { required: true, maxLength: 255 }),
+      f("shortname", "Short name", { required: true, maxLength: 255 }),
+      f("country", "Country", { required: true, maxLength: 2, placeholder: "IE" }),
+      f("isPrimary", "Primary peering LAN", { type: "checkbox" }),
+      f("exclude_from_ixf_export", "Exclude from IX-F export", { type: "checkbox" }),
+      f("peeringdb_ix_id", "PeeringDB IX ID"),
+      f("ixf_ix_id", "IX-F IX ID"),
+      f("notes", "Notes", { type: "textarea", wide: true }),
+    ],
+  },
+  "irrdb-configs": {
+    title: "IRRDB source", create: "New IRRDB source",
+    fields: [
+      f("host", "Host", { required: true, maxLength: 255, mono: true, placeholder: "whois.radb.net" }),
+      f("source", "Source", { required: true, maxLength: 255, placeholder: "RIPE" }),
+      f("notes", "Notes", { type: "textarea", wide: true }),
+    ],
+  },
+};
+
+export function SimpleEntityDialog({ entity, open, onClose, row }: { entity: string; open: boolean; onClose: () => void; row?: Record<string, unknown> | null }) {
+  const qc = useQueryClient();
+  const spec = SIMPLE[entity];
+  const submit = async (v: EntityValues) => {
+    const numeric = ["number", "infrastructureid", "locationid", "height", "u_counts_from", "pdb_facility_id", "peeringdb_ix_id", "ixf_ix_id"];
+    const body: Record<string, unknown> = { ...v };
+    for (const k of numeric) if (k in body) body[k] = Number(body[k]) || 0;
+    const r = await api<{ message: string }>(`/api/v4/ui/${entity}` + (row ? `/${row.id}` : ""), { method: "POST", body });
+    toastMsg(t(r.message ?? ""));
+    qc.invalidateQueries({ queryKey: [`/api/v4/ui/${entity}`] });
+    qc.invalidateQueries({ queryKey: ["entity-options"] });
+  };
+  if (!spec) return null;
+  return (
+    <EntityDialog
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title={row ? t("Edit {what}", { what: spec.title }) : spec.create}
+      fields={spec.fields}
+      initial={row ?? { u_counts_from: entity === "cabinets" ? "1" : undefined }}
+      onSubmit={submit}
+      submitLabel={row ? t("Save") : t("Create")}
+    />
+  );
+}
+
+export const SIMPLE_ENTITIES = SIMPLE;
+
+function toastMsg(message?: string, warning?: string) {
+  if (message) toast.success(message);
+  if (warning) toast.warning(warning);
+}
