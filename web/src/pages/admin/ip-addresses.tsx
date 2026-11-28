@@ -97,7 +97,7 @@ function AddAddressesDialog({ open, onClose, vlan, protocol, onDone }: { open: b
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>{t("Add addresses")}</DialogTitle><DialogDescription>{t("Every address of the network is added to the VLAN's pool.")}</DialogDescription></DialogHeader>
         {open && (
           <form onSubmit={submit} className="space-y-4">
@@ -129,7 +129,7 @@ function DeleteByNetworkDialog({ open, onClose, vlan, onDone }: { open: boolean;
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>{t("Delete free addresses in a network")}</DialogTitle><DialogDescription>{t("Only addresses not assigned to a VLAN interface are deleted.")}</DialogDescription></DialogHeader>
         {open && (
           <form onSubmit={(e) => { e.preventDefault(); preview ? run(true) : run(false); }} className="space-y-4">
@@ -250,7 +250,7 @@ export function Layer2AddressVliPage({ admin }: { admin?: boolean }) {
         )}
       </CardSection>
       <Dialog open={!!modal} onOpenChange={(o) => !o && setModal(null)}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>{t("MAC address formats")}</DialogTitle></DialogHeader>
           {(["colon", "comma", "dot", "dash"] as const).map((k) => (
             <div key={k} className="flex items-center gap-2">

@@ -77,7 +77,7 @@ export const CUST_STATUS: Record<number, { label: string; tone: "success" | "sec
   3: { label: "Suspended", tone: "destructive" },
 };
 export const SWITCHPORT_TYPE: Record<number, string> = {
-  0: "Unset", 1: "Peering", 2: "Monitor", 3: "Core", 4: "Other", 5: "Management", 6: "Fanout", 7: "Reseller",
+  0: "Unset / Unknown", 1: "Peering", 2: "Monitor", 3: "Core", 4: "Other", 5: "Management", 6: "Fanout", 7: "Reseller",
 };
 export const ROUTER_TYPE: Record<number, string> = { 1: "Route Server", 2: "Route Collector", 3: "AS112", 99: "Other" };
 export const PRIVS_TEXT: Record<number, string> = { 0: "Public", 1: "Customer User", 2: "Customer Administrator", 3: "Superuser" };

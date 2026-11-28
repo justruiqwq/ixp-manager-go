@@ -35,7 +35,7 @@ const NONE = "__none__";
 export function UserCreateDialog({ open, onClose, custId }: { open: boolean; onClose: () => void; custId?: number }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>{t("New user")}</DialogTitle><DialogDescription>{t("A welcome email with a password reset link is sent to the user.")}</DialogDescription></DialogHeader>
         {open && <UserCreateForm onClose={onClose} custId={custId} />}
       </DialogContent>
@@ -132,7 +132,7 @@ function UserCreateForm({ onClose, custId }: { onClose: () => void; custId?: num
 export function UserEditDialog({ open, onClose, user }: { open: boolean; onClose: () => void; user: { id: number; name: string; username: string; email: string; authorisedMobile?: string | null; disabled?: boolean } | null }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>{t("Edit user {name}", { name: user?.username ?? "" })}</DialogTitle></DialogHeader>
         {open && user && <UserEditForm user={user} onClose={onClose} />}
       </DialogContent>
@@ -177,7 +177,7 @@ export function UserAddToCustomerDialog(props: { open: boolean; onClose: () => v
   const { open, onClose } = props;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>{t("Add user to customer")}</DialogTitle></DialogHeader>
         {open && <UserAddToCustomerForm {...props} />}
       </DialogContent>

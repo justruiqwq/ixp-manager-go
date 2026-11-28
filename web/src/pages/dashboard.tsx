@@ -179,10 +179,10 @@ function CustomerDashboard({ data }: { data: NonNullable<Dashboard["customer"]> 
   );
 }
 
-export function InterfaceCard({ vi }: { vi: VirtualInterface }) {
+export function InterfaceCard({ vi, onOpen }: { vi: VirtualInterface; onOpen?: () => void }) {
   const name = vi.name || (vi.lag_framing ? `LAG ${vi.channelgroup ?? ""}` : `VI #${vi.id}`);
   return (
-    <div className="rounded-lg border">
+    <div className={`rounded-lg border ${onOpen ? "cursor-pointer transition-colors hover:border-primary/50" : ""}`} onClick={() => onOpen?.()}>
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
         <span className="font-medium">{name}</span>
         {vi.description && <span className="text-sm text-muted-foreground">{vi.description}</span>}

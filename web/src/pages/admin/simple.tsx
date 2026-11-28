@@ -12,7 +12,6 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useSession } from "@/context/session";
 import { formatBytes, formatMac, formatSpeed, formatDate, PI_STATUS, SWITCHPORT_TYPE } from "@/lib/format";
-import { InterfaceCard } from "@/pages/dashboard";
 import { t } from "@/i18n";
 import { NewButton, RowActions, deleteEntity } from "@/components/app/entity-dialog";
 import { SimpleEntityDialog } from "@/pages/admin/infra-forms";
@@ -177,40 +176,6 @@ export const NetworkInfoPage = () => (
     ]}
   />
 );
-
-// ---------------------------------------------------------------------------
-// Interfaces (all customers) — a flat, filterable view.
-// ---------------------------------------------------------------------------
-
-export function InterfacesPage() {
-  const [q, setQ] = useState("");
-  const { data } = useQuery<any[]>({ queryKey: ["vis"], queryFn: () => get<any[]>("/api/v4/ui/virtual-interfaces") });
-  const { data: customers } = useQuery<any[]>({ queryKey: ["customers", "list"], queryFn: () => get<any[]>("/api/v4/ui/customers") });
-  const byId = useMemo(() => new Map((customers ?? []).map((c) => [c.id, c])), [customers]);
-  const rows = useMemo(() => (data ?? []).filter((vi) => {
-    if (!q) return true;
-    const c = byId.get(vi.custid);
-    return [vi.name, vi.description, c?.name, c?.shortname, String(c?.autsys), ...vi.PhysicalInterfaces.flatMap((p: any) => [p.Switcher?.name, p.SwitchPort?.ifName])].some((f) => f?.toLowerCase().includes(q.toLowerCase()));
-  }), [data, q, byId]);
-  return (
-    <>
-      <PageHeader title={t("Interfaces")} description={t("All virtual interfaces across members.")} />
-      <SearchInput value={q} onChange={setQ} placeholder={t("Filter by member, ASN, switch or port…")} />
-      <div className="mt-4 space-y-3">
-        {rows.map((vi) => (
-          <div key={vi.id} className="space-y-1">
-            <div className="flex items-center gap-2 text-sm">
-              <span className="font-medium">{byId.get(vi.custid)?.name ?? `Customer #${vi.custid}`}</span>
-              <span className="text-muted-foreground">{t("AS")}{byId.get(vi.custid)?.autsys}</span>
-            </div>
-            <InterfaceCard vi={vi} />
-          </div>
-        ))}
-        {rows.length === 0 && <EmptyState title={t("No interfaces")} />}
-      </div>
-    </>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Patch panels

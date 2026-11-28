@@ -210,13 +210,13 @@ export function PatchPanelsAdminPage() {
         </Table>
       </div>
       <Dialog open={!!dialog} onOpenChange={(o) => !o && setDialog(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader><DialogTitle>{dialog?.mode === "edit" ? `Edit ${dialog.panel?.name}` : t("New patch panel")}</DialogTitle><DialogDescription>{t("Ports are created with the initial state; duplex pairs odd/even ports.")}</DialogDescription></DialogHeader>
           {opts.data && dialog && <PanelForm opts={opts.data} initial={dialog.panel} onDone={() => setDialog(null)} />}
         </DialogContent>
       </Dialog>
       <Dialog open={!!expunge} onOpenChange={(o) => !o && setExpunge(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader><DialogTitle>{t("Expunge")}{expunge?.name}?</DialogTitle><DialogDescription>{t("This permanently deletes the panel and all of its data. The panel must be inactive.")}</DialogDescription></DialogHeader>
           {expungeInfo.data && (
             <ul className="list-disc pl-5 text-sm">
@@ -464,16 +464,16 @@ export function PatchPanelDetailPage() {
       </div>
 
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{edit?.mode === "allocate" ? t("Allocate port") : edit?.mode === "prewired" ? t("Set prewired") : t("Edit port")}</DialogTitle></DialogHeader>
           {edit && <PortFormLoader portId={edit.portId} mode={edit.mode} onDone={() => setEdit(null)} />}
         </DialogContent>
       </Dialog>
       <Dialog open={editPanel} onOpenChange={(o) => !o && setEditPanel(false)}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{t("Edit")}{pp.name}</DialogTitle></DialogHeader>{opts && <PanelForm opts={opts} initial={pp} onDone={() => { setEditPanel(false); refresh(); }} />}</DialogContent>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{t("Edit")}{pp.name}</DialogTitle></DialogHeader>{opts && <PanelForm opts={opts} initial={pp} onDone={() => { setEditPanel(false); refresh(); }} />}</DialogContent>
       </Dialog>
       <Dialog open={!!move} onOpenChange={(o) => !o && setMove(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader><DialogTitle>{t("Move port")}{move?.prefix}.{move?.number}</DialogTitle><DialogDescription>{t("The port's data and files move to the destination port; the source is archived and reset.")}</DialogDescription></DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5"><Label>{t("Destination port")}</Label>
@@ -487,12 +487,12 @@ export function PatchPanelDetailPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!notesFor} onOpenChange={(o) => !o && setNotesFor(null)}>
-        <DialogContent className="max-w-xl"><DialogHeader><DialogTitle>{t("Notes — port")}{notesFor?.prefix}.{notesFor?.number}</DialogTitle></DialogHeader>
+        <DialogContent className="sm:max-w-xl"><DialogHeader><DialogTitle>{t("Notes — port")}{notesFor?.prefix}.{notesFor?.number}</DialogTitle></DialogHeader>
           {notesFor && <PortNotesForm port={notesFor} onDone={() => { setNotesFor(null); refresh(); }} />}
         </DialogContent>
       </Dialog>
       <Dialog open={histFor !== null} onOpenChange={(o) => !o && setHistFor(null)}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{t("Port history")}</DialogTitle></DialogHeader>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{t("Port history")}</DialogTitle></DialogHeader>
           {histFor !== null && <PortView id={histFor} superUser />}
         </DialogContent>
       </Dialog>

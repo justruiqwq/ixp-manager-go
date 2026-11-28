@@ -21,6 +21,8 @@ import (
 type Handler struct {
 	App    *app.App
 	Nagios *nagios.Generator
+	// ipError carries the last setIp() failure message within a request.
+	ipError string
 }
 
 // New builds the handler.

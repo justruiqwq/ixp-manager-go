@@ -42,6 +42,7 @@ const NAV: NavItem[] = [
       { to: "/admin/customers", label: t("Members") },
       { to: "/admin/customers?associate=1", label: t("Associates") },
       { to: "/admin/interfaces", label: t("Interfaces") },
+      { to: "/admin/core-bundles", label: t("Core bundles") },
     ],
   },
   { to: "/admin/users", label: t("Users"), icon: Users, admin: true },

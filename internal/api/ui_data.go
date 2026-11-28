@@ -276,7 +276,8 @@ func (h *Handler) UICustomer(w http.ResponseWriter, r *http.Request) {
 		Contacts           []models.Contact                 `json:"contacts"`
 		Notes              []models.CustomerNote            `json:"notes"`
 		Users              []map[string]any                 `json:"users"`
-		Interfaces         []store.VirtualInterfaceFull     `json:"interfaces"`
+		Interfaces         []store.VirtualInterfaceFull     `json:"-"`
+		InterfacesJSON     []map[string]any                 `json:"interfaces"`
 		Equipment          []models.CustomerEquipment       `json:"equipment"`
 		ConsoleConnections []models.ConsoleServerConnection `json:"console_connections"`
 		Peers              []models.PeeringManager          `json:"peers"`
@@ -322,7 +323,11 @@ func (h *Handler) UICustomer(w http.ResponseWriter, r *http.Request) {
 	if d.Users == nil {
 		d.Users = []map[string]any{}
 	}
-	d.Interfaces, _ = h.App.Store.Customers.InterfacesFor(ctx, c.ID)
+	ifaces, _ := h.App.Store.Customers.InterfacesFor(ctx, c.ID)
+	if ifaces == nil {
+		ifaces = []store.VirtualInterfaceFull{}
+	}
+	d.Interfaces = ifaces
 	d.Equipment, _ = h.App.Store.Infra.CustomerEquipments(ctx, c.ID)
 	d.ConsoleConnections, _ = h.App.Store.Infra.ConsoleConnections(ctx, c.ID)
 	_ = h.App.DB.SelectContext(ctx, &d.Peers, "SELECT * FROM peering_manager WHERE custid = ? ORDER BY id", c.ID)
@@ -350,6 +355,7 @@ func (h *Handler) UICustomer(w http.ResponseWriter, r *http.Request) {
 	if d.Interfaces == nil {
 		d.Interfaces = []store.VirtualInterfaceFull{}
 	}
+	d.InterfacesJSON = interfaceViews(ctx, h.App.Store, d.Interfaces)
 	if d.Equipment == nil {
 		d.Equipment = []models.CustomerEquipment{}
 	}
@@ -414,6 +420,7 @@ func (h *Handler) UIUsers(w http.ResponseWriter, r *http.Request) {
 // UIVirtualInterfaces is GET /api/v4/ui/virtual-interfaces?customer=.
 func (h *Handler) UIVirtualInterfaces(w http.ResponseWriter, r *http.Request) {
 	custID := app.Atoi64(r.URL.Query().Get("customer"))
+	orphaned := app.Truthy(r.URL.Query().Get("orphaned"))
 	out := []store.VirtualInterfaceFull{}
 	if custID != 0 {
 		v, err := h.App.Store.Customers.InterfacesFor(r.Context(), custID)
@@ -432,7 +439,23 @@ func (h *Handler) UIVirtualInterfaces(w http.ResponseWriter, r *http.Request) {
 	if out == nil {
 		out = []store.VirtualInterfaceFull{}
 	}
-	app.JSON(w, http.StatusOK, out, false)
+	if orphaned {
+		var keep []store.VirtualInterfaceFull
+		for _, v := range out {
+			if len(v.PhysicalInterfaces) == 0 {
+				keep = append(keep, v)
+			}
+		}
+		out = keep
+	}
+	if out == nil {
+		out = []store.VirtualInterfaceFull{}
+	}
+	views := interfaceViews(r.Context(), h.App.Store, out)
+	if views == nil {
+		views = []map[string]any{}
+	}
+	app.JSON(w, http.StatusOK, views, false)
 }
 
 // UIPatchPanels is GET /api/v4/ui/patch-panels.
@@ -524,20 +547,23 @@ func (h *Handler) UIDashboard(w http.ResponseWriter, r *http.Request) {
 		// Members by type / status.
 		byType := map[string]int64{}
 		byStatus := map[string]int64{}
-		rows, _ := h.App.DB.QueryContext(ctx, "SELECT type, COUNT(*) FROM cust GROUP BY type")
-		for rows.Next() {
-			var t, n int64
-			_ = rows.Scan(&t, &n)
-			byType[models.CustTypesText[int(t)]] = n
+		// (rows may be nil when the request context is cancelled mid-flight — guard it)
+		if rows, err := h.App.DB.QueryContext(ctx, "SELECT type, COUNT(*) FROM cust GROUP BY type"); err == nil {
+			for rows.Next() {
+				var t, n int64
+				_ = rows.Scan(&t, &n)
+				byType[models.CustTypesText[int(t)]] = n
+			}
+			rows.Close()
 		}
-		rows.Close()
-		rows2, _ := h.App.DB.QueryContext(ctx, "SELECT status, COUNT(*) FROM cust GROUP BY status")
-		for rows2.Next() {
-			var s, n int64
-			_ = rows2.Scan(&s, &n)
-			byStatus[models.CustStatusText[int(s)]] = n
+		if rows2, err := h.App.DB.QueryContext(ctx, "SELECT status, COUNT(*) FROM cust GROUP BY status"); err == nil {
+			for rows2.Next() {
+				var s, n int64
+				_ = rows2.Scan(&s, &n)
+				byStatus[models.CustStatusText[int(s)]] = n
+			}
+			rows2.Close()
 		}
-		rows2.Close()
 		// Recent customers.
 		recent := []models.Customer{}
 		_ = h.App.DB.SelectContext(ctx, &recent, "SELECT * FROM cust ORDER BY id DESC LIMIT 8")
@@ -552,9 +578,12 @@ func (h *Handler) UIDashboard(w http.ResponseWriter, r *http.Request) {
 		cust, _ := h.App.Store.Customers.GetByID(ctx, u.CustID.Or(0))
 		if cust != nil {
 			cc, _ := h.App.Store.Customers.InterfacesFor(ctx, cust.ID)
+			if cc == nil {
+				cc = []store.VirtualInterfaceFull{}
+			}
 			var notesUnread int64
 			d["customer"] = map[string]any{
-				"customer": cust, "interfaces": cc, "unread_notes": notesUnread,
+				"customer": cust, "interfaces": interfaceViews(ctx, h.App.Store, cc), "unread_notes": notesUnread,
 				"rs_client": func() bool { b, _ := h.App.Store.Customers.RouteServerClient(ctx, cust.ID, 0); return b }(),
 			}
 		}

@@ -521,3 +521,15 @@ func (r *CustomerRepo) Delete(ctx context.Context, id int64) error {
 	_, err := r.db.ExecContext(ctx, "DELETE FROM cust WHERE id = ?", id)
 	return err
 }
+
+// ResellerOf returns the reseller customer id of a customer (0 when none).
+func (r *CustomerRepo) ResellerOf(ctx context.Context, custID int64) (int64, error) {
+	var res *int64
+	if err := r.db.GetContext(ctx, &res, "SELECT reseller FROM cust WHERE id = ?", custID); err != nil {
+		return 0, err
+	}
+	if res == nil {
+		return 0, nil
+	}
+	return *res, nil
+}

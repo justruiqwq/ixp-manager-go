@@ -191,7 +191,7 @@ const (
 
 // SwitchPortTypes maps switch port type to label.
 var SwitchPortTypes = map[int]string{
-	SwitchPortTypeUnset:      "Unset",
+	SwitchPortTypeUnset:      "Unset / Unknown",
 	SwitchPortTypePeering:    "Peering",
 	SwitchPortTypeMonitor:    "Monitor",
 	SwitchPortTypeCore:       "Core",

@@ -62,7 +62,7 @@ export function FileViewer({ path, onClose }: { path: string; onClose: () => voi
   const html = useQuery<{ html: string }>({ queryKey: ["docstore-md", data?.content], queryFn: () => post<{ html: string }>("/api/v4/utils/markdown", { text: data?.content ?? "" }), enabled: !!data && md && !!user });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 pr-6"><FileText className="size-4" />{data?.file.name ?? t("View")}</DialogTitle>
           <DialogDescription>{data?.file.description ?? t("Stored document")}</DialogDescription>
@@ -353,7 +353,7 @@ export function FileLogs({ path, name, onClose }: { path: string; name: string; 
   const { data, isLoading } = useQuery<{ logs: { id: number; downloaded_by: number | null; username: string | null; name: string | null; created_at: string; downloads?: number; last_downloaded?: string; first_downloaded?: string }[] }>({ queryKey: ["docstore-logs", path, unique], queryFn: () => get(unique ? `${path}/unique-logs` : `${path}/logs`) });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader><DialogTitle>{t("Downloads —")}{name}</DialogTitle><DialogDescription className="flex items-center gap-3"><label className="flex items-center gap-2 text-sm"><Checkbox checked={unique} onCheckedChange={(v) => setUnique(!!v)} />{t("Unique users only")}</label></DialogDescription></DialogHeader>
         {isLoading ? <Skeleton className="h-40 w-full" /> : !data || data.logs.length === 0 ? <EmptyState title={t("No downloads yet")} /> : (
           <Table>
@@ -462,17 +462,17 @@ export function AdminDocstorePage() {
         </DialogContent>
       </Dialog>
       <Dialog open={upload || !!editFile} onOpenChange={(o) => !o && (setUpload(false), setEditFile(null))}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader><DialogTitle>{editFile ? `Edit ${editFile.name}` : t("Upload file")}</DialogTitle><DialogDescription>{t("Files are stored on the server; the minimum privilege controls who can download it.")}</DialogDescription></DialogHeader>
           <FileUploadForm dirs={dirOptions} defaultDir={dirId || undefined} editing={editFile ?? undefined} onUploaded={() => (setUpload(false), setEditFile(null))}
             action={(fd) => editFile ? api(`/admin/api/v4/docstore/file/${editFile.id}`, { method: "PUT", body: fd }) : api("/admin/api/v4/docstore/file", { method: "POST", body: fd })} />
         </DialogContent>
       </Dialog>
       <Dialog open={!!logs} onOpenChange={(o) => !o && setLogs(null)}>
-        <DialogContent className="max-w-2xl">{logs && <FileLogs path={`/admin/api/v4/docstore/file/${logs.id}`} name={logs.name} onClose={() => setLogs(null)} />}</DialogContent>
+        <DialogContent className="sm:max-w-2xl">{logs && <FileLogs path={`/admin/api/v4/docstore/file/${logs.id}`} name={logs.name} onClose={() => setLogs(null)} />}</DialogContent>
       </Dialog>
       <Dialog open={!!info} onOpenChange={(o) => !o && setInfo(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader><DialogTitle>{t("File information")}</DialogTitle></DialogHeader>
           {info && <FileInfo path={`/admin/api/v4/docstore/file/info/${info.id}`} />}
         </DialogContent>
@@ -593,14 +593,14 @@ export function AdminDocstoreCustomerPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={upload || !!editFile} onOpenChange={(o) => !o && (setUpload(false), setEditFile(null))}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader><DialogTitle>{editFile ? `Edit ${editFile.name}` : t("Upload file")}</DialogTitle></DialogHeader>
           <FileUploadForm dirs={dirOptions.map((d) => ({ ...d, customer: true }))} defaultDir={dirId || undefined} editing={editFile ?? undefined} onUploaded={() => (setUpload(false), setEditFile(null))}
             action={(fd) => editFile ? api(`/admin/api/v4/docstorec/file/${editFile.id}`, { method: "PUT", body: fd }) : api(`/admin/api/v4/docstorec/${custId}/file`, { method: "POST", body: fd })} />
         </DialogContent>
       </Dialog>
       <Dialog open={!!info} onOpenChange={(o) => !o && setInfo(null)}>
-        <DialogContent className="max-w-lg"><DialogHeader><DialogTitle>{t("File information")}</DialogTitle></DialogHeader>{info && <FileInfo path={`/admin/api/v4/docstorec/file/info/${info.id}`} />}</DialogContent>
+        <DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>{t("File information")}</DialogTitle></DialogHeader>{info && <FileInfo path={`/admin/api/v4/docstorec/file/info/${info.id}`} />}</DialogContent>
       </Dialog>
     </>
   );

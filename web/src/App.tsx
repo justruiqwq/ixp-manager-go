@@ -13,7 +13,9 @@ import { CustomerDetailPage } from "@/pages/admin/customer-detail";
 import { RouterDetailPage } from "@/pages/admin/router-detail";
 import { RoutersPage, SwitchesPage, VlansPage } from "@/pages/admin/lists";
 import { UsersPage } from "@/pages/admin/users";
-import { LocationsPage, CabinetsPage, VendorsPage, InfrastructuresPage, IrrdbConfigsPage, CustomerTagsPage, NetworkInfoPage, InterfacesPage } from "@/pages/admin/simple";
+import { LocationsPage, CabinetsPage, VendorsPage, InfrastructuresPage, IrrdbConfigsPage, CustomerTagsPage, NetworkInfoPage } from "@/pages/admin/simple";
+import { InterfacesPage, InterfaceEditorPage } from "@/pages/admin/interfaces";
+import { CoreBundlesPage } from "@/pages/admin/core-bundles";
 import { ContactsPage } from "@/pages/admin/contacts";
 import { IPAddressesPage, Layer2AddressesPage, Layer2AddressVliPage, MacAddressesPage } from "@/pages/admin/ip-addresses";
 import { ForgotPasswordPage, ForgotUsernamePage, ResetPasswordPage } from "@/pages/admin/password";
@@ -76,6 +78,8 @@ export default function App() {
         <Route path="/admin/customers/:id/edit" element={<CustomerFormPage />} />
         <Route path="/admin/customers/:id/billing" element={<CustomerBillingPage />} />
         <Route path="/admin/interfaces" element={<InterfacesPage />} />
+        <Route path="/admin/interfaces/:id" element={<InterfaceEditorPage />} />
+        <Route path="/admin/core-bundles" element={<CoreBundlesPage />} />
         <Route path="/admin/users" element={<UsersPage />} />
         <Route path="/admin/routers" element={<RoutersPage />} />
         <Route path="/admin/routers/:id" element={<RouterDetailPage />} />
