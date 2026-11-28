@@ -1,0 +1,25 @@
+# binaries
+/bin/
+/ixpm
+*.exe
+# SPA build output (embedded into the binary by `make build`)
+/web/node_modules/
+/web/dist/*
+!/web/dist/.gitkeep
+# Go coverage / test artefacts
+*.out
+coverage.html
+*.test
+# local configuration & runtime storage
+.env
+.env.*
+!.env.example
+/storage/
+# editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+# scratch
+*.log
+/tmp/
