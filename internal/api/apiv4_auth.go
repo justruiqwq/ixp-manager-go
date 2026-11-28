@@ -24,8 +24,21 @@ func (h *Handler) Layer2AddressStore(w http.ResponseWriter, r *http.Request) {
 		textUnauthorized(w, "Unauthorized.")
 		return
 	}
-	vliID := app.Atoi64(r.FormValue("vlan_interface_id"))
-	mac := models.NormalizeMAC(r.FormValue("mac"))
+	// Accept both form-encoded (upstream jQuery) and JSON (SPA) bodies.
+	var vliID int64
+	var mac string
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		var in struct {
+			VlanInterfaceID int64  `json:"vlan_interface_id"`
+			MAC             string `json:"mac"`
+		}
+		if decodeJSON(r, &in) == nil {
+			vliID, mac = in.VlanInterfaceID, models.NormalizeMAC(in.MAC)
+		}
+	} else {
+		vliID = app.Atoi64(r.FormValue("vlan_interface_id"))
+		mac = models.NormalizeMAC(r.FormValue("mac"))
+	}
 	if vliID == 0 || mac == "" {
 		app.JSON(w, http.StatusOK, map[string]any{"danger": false, "message": "Invalid or missing MAC addresses"}, false)
 		return

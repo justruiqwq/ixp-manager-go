@@ -51,6 +51,9 @@ const NAV: NavItem[] = [
     children: [
       { to: "/admin/switches", label: t("Switches") },
       { to: "/admin/switches/ports", label: t("Switch Ports") },
+      { to: "/admin/ip-addresses", label: t("IP Addresses") },
+      { to: "/admin/layer2-addresses", label: t("Configured MACs") },
+      { to: "/admin/mac-addresses", label: t("Learned MACs") },
     ],
   },
   { to: "/admin/vlans", label: t("VLANs"), icon: Layers, admin: true },

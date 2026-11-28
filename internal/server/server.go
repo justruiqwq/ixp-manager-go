@@ -78,8 +78,11 @@ func Build(a *app.App, opt Options) http.Handler {
 			// Upstream mounts [web, api/v4, auth]: the session `auth` middleware
 			// redirects API-key-only callers to /login (parity).
 			r.Use(a.Session, a.CSRF, a.ControllerEnabled, a.APIAuth, a.WebAuth)
-			r.With(app.ControllerKey("l2-address")).Post("/ixps/store/{showFeMessage?}", h.Layer2AddressStore)
-			r.With(app.ControllerKey("l2-address")).Delete("/ixps/{l2a}/{showFeMessage?}", h.Layer2AddressDelete)
+			// Laravel's optional {showFeMessage?} segment: register both depths.
+			r.With(app.ControllerKey("l2-address")).Post("/ixps/store", h.Layer2AddressStore)
+			r.With(app.ControllerKey("l2-address")).Post("/ixps/store/{showFeMessage}", h.Layer2AddressStore)
+			r.With(app.ControllerKey("l2-address")).Delete("/ixps/{l2a}", h.Layer2AddressDelete)
+			r.With(app.ControllerKey("l2-address")).Delete("/ixps/{l2a}/{showFeMessage}", h.Layer2AddressDelete)
 			r.Get("/customer-note/ping/{c}", h.CustomerNotesPing)
 			r.Get("/customer-note/ping", h.CustomerNotesPing)
 			r.Get("/customer-note/get/{cn}", h.CustomerNotesGet)
@@ -261,6 +264,14 @@ func Build(a *app.App, opt Options) http.Handler {
 	// ---- UI data API (SPA) ----
 	r.Group(func(r chi.Router) {
 		r.Use(a.Session, a.RememberCookie, a.APIAuth)
+		// Configured MAC addresses: any logged-in user (filtered to own interfaces for non-superusers).
+		r.Get("/api/v4/ui/layer2-addresses", func(w http.ResponseWriter, req *http.Request) {
+			if !app.IsSuperUser(req.Context()) && app.Atoi64(req.URL.Query().Get("vli")) == 0 {
+				app.JSON(w, http.StatusOK, h.EmptyLayer2(), false)
+				return
+			}
+			h.UILayer2Addresses(w, req)
+		})
 		r.Get("/api/v4/ui/dashboard", h.UIDashboard)
 		r.Get("/api/v4/ui/locations", h.UILocations)
 		r.Get("/api/v4/ui/vlans", h.UIVlans)
@@ -303,6 +314,13 @@ func Build(a *app.App, opt Options) http.Handler {
 		r.Post("/api/v4/ui/contacts", h.UIContactStore)
 		r.Post("/api/v4/ui/contacts/{id}", h.UIContactStore)
 		r.Post("/api/v4/ui/contacts/{id}/delete", h.UIContactDelete)
+		// IP address pools, configured MAC addresses, learned MAC addresses.
+		r.Get("/api/v4/ui/ip-addresses", h.UIIPAddresses)
+		r.Get("/api/v4/ui/ip-addresses/free", h.UIIPAddressFree)
+		r.Post("/api/v4/ui/ip-addresses", h.UIIPAddressStore)
+		r.Post("/api/v4/ui/ip-addresses/delete-by-network/{vlan}", h.UIIPAddressDeleteByNetwork)
+		r.Post("/api/v4/ui/ip-addresses/{id}/delete", h.UIIPAddressDelete)
+		r.Get("/api/v4/ui/mac-addresses", h.UIMacAddresses)
 		// Infrastructure object create / edit / delete forms.
 		r.Get("/api/v4/ui/routers/form", h.UIRouterForm)
 		r.Post("/api/v4/ui/routers", h.UIRouterStore)

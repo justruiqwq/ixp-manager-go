@@ -15,6 +15,7 @@ import { RoutersPage, SwitchesPage, VlansPage } from "@/pages/admin/lists";
 import { UsersPage } from "@/pages/admin/users";
 import { LocationsPage, CabinetsPage, VendorsPage, InfrastructuresPage, IrrdbConfigsPage, CustomerTagsPage, NetworkInfoPage, InterfacesPage } from "@/pages/admin/simple";
 import { ContactsPage } from "@/pages/admin/contacts";
+import { IPAddressesPage, Layer2AddressesPage, Layer2AddressVliPage, MacAddressesPage } from "@/pages/admin/ip-addresses";
 import { ForgotPasswordPage, ForgotUsernamePage, ResetPasswordPage } from "@/pages/admin/password";
 import { CustomerFormPage, CustomerBillingPage } from "@/pages/admin/customer-form";
 import { PatchPanelsAdminPage, PatchPanelDetailPage, PatchPanelPortsPage, PatchPanelPortViewPage } from "@/pages/admin/patch-panels";
@@ -80,6 +81,10 @@ export default function App() {
         <Route path="/admin/routers/:id" element={<RouterDetailPage />} />
         <Route path="/admin/switches" element={<SwitchesPage />} />
         <Route path="/admin/switches/ports" element={<SwitchesPage />} />
+        <Route path="/admin/ip-addresses" element={<IPAddressesPage />} />
+        <Route path="/admin/layer2-addresses" element={<Layer2AddressesPage />} />
+        <Route path="/admin/layer2-addresses/vli/:vli" element={<Layer2AddressVliPage admin />} />
+        <Route path="/admin/mac-addresses" element={<MacAddressesPage />} />
         <Route path="/admin/vlans" element={<VlansPage />} />
         <Route path="/admin/locations" element={<LocationsPage />} />
         <Route path="/admin/cabinets" element={<CabinetsPage />} />
@@ -99,6 +104,7 @@ export default function App() {
         <Route path="/docstore" element={<DocstorePage />} />
         <Route path="/docstorec" element={<DocstoreCustomerPage />} />
         <Route path="/patch-panel-port/:id" element={<PatchPanelPortViewPage />} />
+        <Route path="/layer2-addresses/:vli" element={<Layer2AddressVliPage />} />
         <Route path="/statistics" element={<StatisticsPage />} />
         <Route path="/looking-glass" element={<LookingGlassPage />} />
         <Route path="/profile" element={<ProfilePage />} />

@@ -220,6 +220,7 @@ export function InterfaceCard({ vi }: { vi: VirtualInterface }) {
                 {vli.irrdbfilter && <span className="text-xs text-muted-foreground">{t("IRRDB filtered")}</span>}
                 {vli.as112client && <span className="text-xs text-muted-foreground">{t("AS112")}</span>}
                 {(vli.Layer2Addresses ?? []).length > 0 && <span className="font-mono text-xs text-muted-foreground">{(vli.Layer2Addresses ?? []).map((l) => formatMac(l.mac)).join(", ")}</span>}
+                <Link className="text-xs text-primary hover:underline" to={`/layer2-addresses/${vli.id}`}>{t("Manage MAC addresses")}</Link>
               </li>
             ))}
             {vi.VlanInterfaces.length === 0 && <li className="text-muted-foreground">{t("None")}</li>}
