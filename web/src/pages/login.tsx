@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Network } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -126,6 +126,10 @@ export function LoginPage() {
           )}
         </Card>
         <p className="text-center text-xs text-muted-foreground">
+          <Link className="hover:text-foreground" to="/password/forgot">{t("Forgot password?")}</Link>
+          {" · "}
+          <Link className="hover:text-foreground" to="/password/forgot-username">{t("Forgot username?")}</Link>
+          {" · "}
           <a className="hover:text-foreground" href="https://docs.ixpmanager.org/latest/" target="_blank" rel="noreferrer">{t("Documentation")}</a>
           {" · "}
           <a className="hover:text-foreground" href="https://www.ixpmanager.org/" target="_blank" rel="noreferrer">{t("ixpmanager.org")}</a>

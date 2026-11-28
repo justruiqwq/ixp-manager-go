@@ -27,24 +27,25 @@ const (
 // PHP config/*.php files so operators can cross-reference the existing
 // IXP Manager documentation.
 type Config struct {
-	App       AppConfig
-	Identity  IdentityConfig
-	IXP       IXPConfig
-	IXPAPI    IXPAPIConfig
-	IXPFe     IXPFeConfig
-	IXPTools  IXPToolsConfig
-	Grapher   GrapherConfig
-	Helpdesk  HelpdeskConfig
-	Services  ServicesConfig
-	Google2FA Google2FAConfig
-	Password  PasswordPolicyConfig
-	Mail      MailConfig
-	MailLists MailingListConfig
-	Session   SessionConfig
-	Cache     CacheConfig
-	Queue     QueueConfig
-	Logging   LoggingConfig
-	Auth      AuthConfig
+	App          AppConfig
+	Identity     IdentityConfig
+	IXP          IXPConfig
+	IXPAPI       IXPAPIConfig
+	IXPFe        IXPFeConfig
+	IXPTools     IXPToolsConfig
+	Grapher      GrapherConfig
+	ContactGroup ContactGroupConfig
+	Helpdesk     HelpdeskConfig
+	Services     ServicesConfig
+	Google2FA    Google2FAConfig
+	Password     PasswordPolicyConfig
+	Mail         MailConfig
+	MailLists    MailingListConfig
+	Session      SessionConfig
+	Cache        CacheConfig
+	Queue        QueueConfig
+	Logging      LoggingConfig
+	Auth         AuthConfig
 }
 
 // AuthConfig holds lockout / remember-me settings (config/auth.php).
@@ -203,6 +204,13 @@ type JSONExportExcludes struct {
 type WhoisServer struct {
 	Host string
 	Port int
+}
+
+// ContactGroupConfig mirrors config/contact_group.php (types).
+type ContactGroupConfig struct {
+	// Types maps the group type key to its label (ROLE is special: it drives
+	// the "role" form elements).
+	Types map[string]string
 }
 
 type IXPFeConfig struct {
@@ -531,6 +539,18 @@ func (c *Config) fill(e *Env, baseDir string) {
 	id.DefaultVLAN = e.Int("IDENTITY_DEFAULT_VLAN", 1)
 
 	// ---- ixp ----
+	c.ContactGroup.Types = map[string]string{"ROLE": "Role"}
+	if raw := strings.TrimSpace(e.StringOpt("IXP_CONTACT_GROUP_TYPES", "")); raw != "" {
+		c.ContactGroup.Types = map[string]string{}
+		for _, kv := range strings.Split(raw, ",") {
+			p := strings.SplitN(kv, "=", 2)
+			if len(p) == 2 {
+				c.ContactGroup.Types[strings.TrimSpace(p[0])] = strings.TrimSpace(p[1])
+			} else {
+				c.ContactGroup.Types[strings.TrimSpace(p[0])] = strings.TrimSpace(p[0])
+			}
+		}
+	}
 	c.IXP.Reseller.Enabled = e.Bool("IXP_RESELLER_ENABLED", false)
 	c.IXP.Reseller.NoBilling = e.Bool("IXP_RESELLER_RESOLD_BILLING", false)
 	c.IXP.AS112UIActive = e.Bool("IXP_AS112_UI_ACTIVE", false)

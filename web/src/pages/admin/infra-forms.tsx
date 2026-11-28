@@ -182,6 +182,37 @@ const SIMPLE: Record<string, { title: string; create: string; fields: EntityFiel
       f("notes", "Notes", { type: "textarea", wide: true }),
     ],
   },
+  "contact-groups": {
+    title: "Contact group", create: "New contact group",
+    fields: [
+      f("name", "Name", { required: true, maxLength: 20 }),
+      f("description", "Description", { required: true, maxLength: 255 }),
+      f("type", "Type", { type: "select", required: true, options: [{ value: "ROLE", label: t("Role") }] }),
+      f("limited_to", "Limited to", { help: t("Maximum number of contacts per member for this group (0 = unlimited).") }),
+      f("active", "Active", { type: "checkbox" }),
+    ],
+  },
+  "customer-tags": {
+    title: "Customer tag", create: "New customer tag",
+    fields: [
+      f("tag", "Tag", { required: true, maxLength: 255, mono: true, help: t("Unique internal identifier, e.g. AS112 or RS-CLIENT.") }),
+      f("display_as", "Display as", { required: true, maxLength: 255 }),
+      f("description", "Description", { type: "textarea", wide: true }),
+      f("internal_only", "Internal only", { type: "checkbox", help: t("Hide this tag from member users.") }),
+    ],
+  },
+  "network-info": {
+    title: "Network info", create: "New network info",
+    fields: [
+      f("vlanid", "VLAN", { type: "select", required: true, optionsEndpoint: "/api/v4/ui/vlans", optionLabel: "name" }),
+      f("protocol", "Protocol", { type: "select", required: true, options: [{ value: "4", label: "IPv4" }, { value: "6", label: "IPv6" }] }),
+      f("network", "Network", { required: true, mono: true, placeholder: "192.0.2.0" }),
+      f("masklen", "Mask length", { required: true, help: t("IPv4: 16-29, IPv6: 32-64.") }),
+      f("rs1address", "Route server 1 address", { maxLength: 40, mono: true }),
+      f("rs2address", "Route server 2 address", { maxLength: 40, mono: true }),
+      f("dnsfile", "DNS file", { maxLength: 255 }),
+    ],
+  },
   "irrdb-configs": {
     title: "IRRDB source", create: "New IRRDB source",
     fields: [
@@ -196,7 +227,7 @@ export function SimpleEntityDialog({ entity, open, onClose, row }: { entity: str
   const qc = useQueryClient();
   const spec = SIMPLE[entity];
   const submit = async (v: EntityValues) => {
-    const numeric = ["number", "infrastructureid", "locationid", "height", "u_counts_from", "pdb_facility_id", "peeringdb_ix_id", "ixf_ix_id"];
+    const numeric = ["number", "infrastructureid", "locationid", "height", "u_counts_from", "pdb_facility_id", "peeringdb_ix_id", "ixf_ix_id", "vlanid", "protocol", "masklen", "limited_to"];
     const body: Record<string, unknown> = { ...v };
     for (const k of numeric) if (k in body) body[k] = Number(body[k]) || 0;
     const r = await api<{ message: string }>(`/api/v4/ui/${entity}` + (row ? `/${row.id}` : ""), { method: "POST", body });

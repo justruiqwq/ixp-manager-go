@@ -213,6 +213,9 @@ func Build(a *app.App, opt Options) http.Handler {
 	// ---- Session endpoints for the SPA (cookie session + CSRF) ----
 	r.Group(func(r chi.Router) {
 		r.Use(a.Session, a.RememberCookie)
+		r.Post("/password/forgot", h.UIForgotPassword)
+		r.Post("/password/forgot-username", h.UIForgotUsername)
+		r.Post("/password/reset", h.UIResetPassword)
 		r.Post("/login", h.SessionLogin)
 		r.Post("/api/v4/session", h.SessionLogin)
 		r.Get("/logout", h.SessionLogout)
@@ -223,6 +226,8 @@ func Build(a *app.App, opt Options) http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(a.Session, a.RememberCookie, a.CSRF, a.APIMaybeAuth)
 		r.Get("/api/v4/csrf-token", h.SessionCSRF)
+		r.Get("/api/v4/public/password/policy", h.UIPasswordPolicy)
+		r.Get("/api/v4/public/password/reset/{token}", h.UIPasswordResetValid)
 		r.Get("/api/v4/ui/config", h.UIConfig)
 	})
 	// Session introspection / 2FA enrolment: available once a username+
@@ -283,6 +288,21 @@ func Build(a *app.App, opt Options) http.Handler {
 		r.Post("/api/v4/ui/customers/{id}/notes/{nid}", h.UICustomerNoteUpdate)
 		r.Post("/api/v4/ui/customers/{id}/notes/{nid}/delete", h.UICustomerNoteDelete)
 		r.Post("/api/v4/ui/customer-to-users/{id}/privs", h.UIUserPrivs)
+		// Users (UserController / CustomerToUserController).
+		r.Get("/api/v4/ui/users/form", h.UIUserForm)
+		r.Post("/api/v4/ui/users/check-email", h.UIUserCheckEmail)
+		r.Post("/api/v4/ui/users", h.UIUserStore)
+		r.Post("/api/v4/ui/users/{id}", h.UIUserUpdate)
+		r.Post("/api/v4/ui/users/{id}/delete", h.UIUserDelete)
+		r.Post("/api/v4/ui/users/{id}/resend-welcome", h.UIUserResendWelcome)
+		r.Post("/api/v4/ui/users/{id}/2fa/delete", h.UIUser2FADelete)
+		r.Post("/api/v4/ui/customer-to-users", h.UICustomerToUserStore)
+		r.Post("/api/v4/ui/customer-to-users/{id}/delete", h.UICustomerToUserDelete)
+		// Contacts.
+		r.Get("/api/v4/ui/contacts", h.UIContacts)
+		r.Post("/api/v4/ui/contacts", h.UIContactStore)
+		r.Post("/api/v4/ui/contacts/{id}", h.UIContactStore)
+		r.Post("/api/v4/ui/contacts/{id}/delete", h.UIContactDelete)
 		// Infrastructure object create / edit / delete forms.
 		r.Get("/api/v4/ui/routers/form", h.UIRouterForm)
 		r.Post("/api/v4/ui/routers", h.UIRouterStore)
@@ -399,6 +419,10 @@ func Build(a *app.App, opt Options) http.Handler {
 			r.Get("/app/*", webapp.Handler().ServeHTTP)
 			r.Get("/assets/*", webapp.Handler().ServeHTTP)
 			r.Get("/login", webapp.Handler().ServeHTTP)
+			r.Get("/password/forgot", webapp.Handler().ServeHTTP)
+			r.Get("/password/forgot-username", webapp.Handler().ServeHTTP)
+			r.Get("/password/reset/{token}", webapp.Handler().ServeHTTP)
+			r.Get("/password/reset/{token}/*", webapp.Handler().ServeHTTP)
 			r.Get("/favicon.ico", webapp.Handler().ServeHTTP)
 		})
 	}

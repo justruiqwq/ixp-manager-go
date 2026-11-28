@@ -21,11 +21,13 @@ type Mailer struct {
 	FromName, FromEmail string
 	// SiteName prefixes subjects.
 	SiteName string
+	// URL is the site URL (config identity.url) used in emails.
+	URL string
 }
 
 // New builds a Mailer.
 func New(cfg *config.Config) *Mailer {
-	return &Mailer{cfg: cfg.Mail, FromName: cfg.Identity.Name, FromEmail: cfg.Identity.Email, SiteName: cfg.Identity.Sitename}
+	return &Mailer{cfg: cfg.Mail, FromName: cfg.Identity.Name, FromEmail: cfg.Identity.Email, SiteName: cfg.Identity.Sitename, URL: cfg.App.URL}
 }
 
 // Message is an email.
@@ -164,10 +166,26 @@ func (m *Mailer) SendSMTPTest(to string) error {
 		Body: "This is a test email from IXP Manager.\n\nIf you received this, your SMTP settings are working.\n"})
 }
 
-// WelcomeUser renders the new user welcome email (Mail\User\UserCreated).
-func (m *Mailer) WelcomeUser(to, name, username, resetURL string) error {
-	body := fmt.Sprintf("Hello %s,\n\nA new account has been created for you on %s.\n\nUsername: %s\n\nTo set your password, please visit:\n%s\n\nRegards,\n%s\n", name, m.SiteName, username, resetURL, m.SiteName)
-	return m.Send(Message{To: []string{to}, Subject: m.Subject("Your Access Details"), Body: body})
+// WelcomeUser renders the new user welcome email (Mail\User\UserCreated,
+// views/user/emails/welcome.blade.php): account details plus a password
+// reset button.
+func (m *Mailer) WelcomeUser(to, name, username, resetURL string, resend bool) error {
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "%s - Your Access Details\n\nTo whom it may concern,\n\n", m.SiteName)
+	if resend {
+		sb.WriteString("**This email is being sent to you because either you requested a reminder of your account details or an administrator thought it appropriate to send you a reminder.**\n\n")
+	} else {
+		fmt.Fprintf(&sb, "A new user account has been created for you on the %s.\n\n", m.SiteName)
+	}
+	sb.WriteString("You can login to your account using the following details:\n\n")
+	fmt.Fprintf(&sb, "URL:      %s\nUsername: %s\nPassword: (see below)\n\n", m.URL, username)
+	sb.WriteString("Once logged in, you will have access to a number of features including:\n\n")
+	sb.WriteString("* list of IXP members and peering contact details;\n* the peering manager tool;\n* your port and member to member traffic graphs;\n")
+	sb.WriteString("* ability to view and edit your company details;\n* your port configuration details;\n* the peering matrix;\n* route server, AS112 and other service information.\n\n")
+	fmt.Fprintf(&sb, "If you require any assistance, please contact %s on %s.\n\n## Getting Your Password\n\nTo set your password, please use following link:\n\n%s\n\n",
+		m.FromName, m.FromEmail, resetURL)
+	fmt.Fprintf(&sb, "Thanks and kind regards,\n\n%s\n%s\n", m.FromName, m.FromEmail)
+	return m.Send(Message{To: []string{to}, Subject: m.Subject("Your Access Details"), Body: sb.String()})
 }
 
 // ForgotPassword renders Mail\Auth\ForgotPassword.

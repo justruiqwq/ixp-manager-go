@@ -11,8 +11,11 @@ import { DashboardPage } from "@/pages/dashboard";
 import { CustomersPage } from "@/pages/admin/customers";
 import { CustomerDetailPage } from "@/pages/admin/customer-detail";
 import { RouterDetailPage } from "@/pages/admin/router-detail";
-import { UsersPage, RoutersPage, SwitchesPage, VlansPage } from "@/pages/admin/lists";
-import { LocationsPage, CabinetsPage, VendorsPage, InfrastructuresPage, IrrdbConfigsPage, ContactGroupsPage, NetworkInfoPage, InterfacesPage } from "@/pages/admin/simple";
+import { RoutersPage, SwitchesPage, VlansPage } from "@/pages/admin/lists";
+import { UsersPage } from "@/pages/admin/users";
+import { LocationsPage, CabinetsPage, VendorsPage, InfrastructuresPage, IrrdbConfigsPage, CustomerTagsPage, NetworkInfoPage, InterfacesPage } from "@/pages/admin/simple";
+import { ContactsPage } from "@/pages/admin/contacts";
+import { ForgotPasswordPage, ForgotUsernamePage, ResetPasswordPage } from "@/pages/admin/password";
 import { CustomerFormPage, CustomerBillingPage } from "@/pages/admin/customer-form";
 import { PatchPanelsAdminPage, PatchPanelDetailPage, PatchPanelPortsPage, PatchPanelPortViewPage } from "@/pages/admin/patch-panels";
 import { DocstorePage, DocstoreCustomerPage, AdminDocstorePage, AdminDocstoreCustomersPage, AdminDocstoreCustomerPage } from "@/pages/docstore";
@@ -59,6 +62,9 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginGate />} />
+      <Route path="/password/forgot" element={<ForgotPasswordPage />} />
+      <Route path="/password/forgot-username" element={<ForgotUsernamePage />} />
+      <Route path="/password/reset/:token" element={<ResetPasswordPage />} />
       <Route element={<Protected />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
@@ -86,7 +92,8 @@ export default function App() {
         <Route path="/admin/docstore" element={<AdminDocstorePage />} />
         <Route path="/admin/docstorec" element={<AdminDocstoreCustomersPage />} />
         <Route path="/admin/docstorec/:cust" element={<AdminDocstoreCustomerPage />} />
-        <Route path="/admin/contacts" element={<ContactGroupsPage />} />
+        <Route path="/admin/contacts" element={<ContactsPage />} />
+        <Route path="/admin/customer-tags" element={<CustomerTagsPage />} />
         <Route path="/admin/network-info" element={<NetworkInfoPage />} />
         </Route>
         <Route path="/docstore" element={<DocstorePage />} />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,7 +23,7 @@ export interface EntityOption { value: string; label: string }
 export interface EntityField {
   name: string;
   label: string;
-  type?: "text" | "number" | "password" | "textarea" | "checkbox" | "select";
+  type?: "text" | "number" | "password" | "email" | "textarea" | "checkbox" | "select";
   required?: boolean;
   maxLength?: number;
   placeholder?: string;
@@ -49,7 +49,22 @@ export function f(name: string, label: string, extra: Partial<EntityField> = {})
 
 const NONE = "__none__";
 
-export function EntityDialog({ open, onOpenChange, title, description, fields, initial, onSubmit, submitLabel }: {
+export function EntityDialog(props: EntityDialogProps) {
+  const { open, onOpenChange, title, description } = props;
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onOpenChange(false)}>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {description && <DialogDescription>{description}</DialogDescription>}
+        </DialogHeader>
+        {open && <EntityForm {...props} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface EntityDialogProps {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   title: string;
@@ -59,24 +74,25 @@ export function EntityDialog({ open, onOpenChange, title, description, fields, i
   /** Receives the form values; throw an ApiError with body.errors to show field errors. */
   onSubmit: (values: EntityValues) => Promise<void>;
   submitLabel?: string;
-}) {
-  const [values, setValues] = useState<EntityValues>({});
-  const [errors, setErrors] = useState<Record<string, string[]>>();
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    setErrors(undefined);
+  /** Extra form content rendered after the schema-driven fields (e.g. group checkboxes). */
+  afterFields?: ReactNode;
+}
+
+/** EntityForm holds the values; it is mounted only while the dialog is open so
+ *  the initial values come from useState (no reset-on-open race). */
+function EntityForm({ onOpenChange, fields, initial, onSubmit, submitLabel, afterFields }: EntityDialogProps) {
+  const [values, setValues] = useState<EntityValues>(() => {
     const v: EntityValues = {};
     for (const fld of fields) {
       const raw = initial?.[fld.name];
       v[fld.name] = fld.type === "checkbox" ? Boolean(raw) : raw === null || raw === undefined ? "" : String(raw);
     }
-    setValues(v);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initial]);
+    return v;
+  });
+  const [errors, setErrors] = useState<Record<string, string[]>>();
+  const [busy, setBusy] = useState(false);
   const endpoints = useMemo(() => Array.from(new Set(fields.map((x) => x.optionsEndpoint).filter(Boolean) as string[])), [fields]);
   const optionData = useQuery({
-    enabled: open && endpoints.length > 0,
     queryKey: ["entity-options", endpoints],
     queryFn: async () => {
       const out: Record<string, Record<string, unknown>[]> = {};
@@ -104,67 +120,60 @@ export function EntityDialog({ open, onOpenChange, title, description, fields, i
     typeof fld.optionLabel === "function" ? fld.optionLabel(o) : String(o[fld.optionLabel ?? "name"] ?? "");
   const optionValueOf = (fld: EntityField, o: Record<string, unknown>) => String(o[fld.optionValue ?? "id"] ?? "");
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onOpenChange(false)}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
-        </DialogHeader>
-        <FieldErrors errors={errors} />
-        <form onSubmit={submit} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {visible.map((fld) => {
-              const key = `${fld.name}`;
-              const id = `fld-${fld.name}`;
-              if (fld.type === "checkbox") {
-                return (
-                  <div key={key} className="flex items-center gap-2 pt-6">
-                    <Checkbox id={id} checked={Boolean(values[fld.name])} onCheckedChange={(v) => set(fld.name, !!v)} disabled={busy} />
-                    <Label htmlFor={id} className="text-sm font-normal">{t(fld.label)}</Label>
-                  </div>
-                );
-              }
-              if (fld.type === "select") {
-                let opts: EntityOption[] = fld.options ?? [];
-                if (fld.optionsEndpoint && optionData.data?.[fld.optionsEndpoint]) {
-                  opts = optionData.data[fld.optionsEndpoint].map((o) => ({ value: optionValueOf(fld, o), label: optionLabelOf(fld, o) }));
-                }
-                const val = String(values[fld.name] ?? "");
-                return (
-                  <div key={key} className={fld.wide ? "space-y-1.5 sm:col-span-2" : "space-y-1.5"}>
-                    <Label htmlFor={id}>{t(fld.label)}{fld.required && <span className="text-destructive"> *</span>}</Label>
-                    <Select value={val || NONE} onValueChange={(v) => set(fld.name, v === NONE ? "" : v)} disabled={busy}>
-                      <SelectTrigger id={id} aria-label={t(fld.label)} className="bg-background"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {(!fld.required || val === "") && <SelectItem value={NONE}>{t("— none —")}</SelectItem>}
-                        {opts.map((o) => <SelectItem key={o.value} value={o.value}>{t(o.label)}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                    {fld.help && <p className="text-xs text-muted-foreground">{fld.help}</p>}
-                  </div>
-                );
-              }
-              const cls = fld.mono ? "font-mono text-sm" : undefined;
-              return (
-                <div key={key} className={fld.wide ? "space-y-1.5 sm:col-span-2" : "space-y-1.5"}>
-                  <Label htmlFor={id}>{t(fld.label)}{fld.required && <span className="text-destructive"> *</span>}</Label>
-                  {fld.type === "textarea" ? (
-                    <Textarea id={id} rows={3} value={String(values[fld.name] ?? "")} onChange={(e) => set(fld.name, e.target.value)} maxLength={fld.maxLength} disabled={busy} />
-                  ) : (
-                    <Input id={id} type={fld.type === "password" ? "password" : fld.type === "number" ? "text" : "text"} inputMode={fld.type === "number" ? "numeric" : undefined} className={cls} value={String(values[fld.name] ?? "")} onChange={(e) => set(fld.name, e.target.value)} placeholder={fld.placeholder} maxLength={fld.maxLength} disabled={busy} />
-                  )}
-                  {fld.help && <p className="text-xs text-muted-foreground">{fld.help}</p>}
-                </div>
-              );
-            })}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={busy}>{t("Cancel")}</Button>
-            <Button type="submit" size="sm" disabled={busy}>{busy ? t("Saving…") : submitLabel ?? t("Save")}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <form onSubmit={submit} className="space-y-4">
+      <FieldErrors errors={errors} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        {visible.map((fld) => {
+          const key = `${fld.name}`;
+          const id = `fld-${fld.name}`;
+          if (fld.type === "checkbox") {
+            return (
+              <div key={key} className="flex items-center gap-2 pt-6">
+                <Checkbox id={id} checked={Boolean(values[fld.name])} onCheckedChange={(v) => set(fld.name, !!v)} disabled={busy} />
+                <Label htmlFor={id} className="text-sm font-normal">{t(fld.label)}</Label>
+              </div>
+            );
+          }
+          if (fld.type === "select") {
+            let opts: EntityOption[] = fld.options ?? [];
+            if (fld.optionsEndpoint && optionData.data?.[fld.optionsEndpoint]) {
+              opts = optionData.data[fld.optionsEndpoint].map((o) => ({ value: optionValueOf(fld, o), label: optionLabelOf(fld, o) }));
+            }
+            const val = String(values[fld.name] ?? "");
+            return (
+              <div key={key} className={fld.wide ? "space-y-1.5 sm:col-span-2" : "space-y-1.5"}>
+                <Label htmlFor={id}>{t(fld.label)}{fld.required && <span className="text-destructive"> *</span>}</Label>
+                <Select value={val || NONE} onValueChange={(v) => set(fld.name, v === NONE ? "" : v)} disabled={busy}>
+                  <SelectTrigger id={id} aria-label={t(fld.label)} className="bg-background"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {(!fld.required || val === "") && <SelectItem value={NONE}>{t("— none —")}</SelectItem>}
+                    {opts.map((o) => <SelectItem key={o.value} value={o.value}>{t(o.label)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {fld.help && <p className="text-xs text-muted-foreground">{fld.help}</p>}
+              </div>
+            );
+          }
+          const cls = fld.mono ? "font-mono text-sm" : undefined;
+          return (
+            <div key={key} className={fld.wide ? "space-y-1.5 sm:col-span-2" : "space-y-1.5"}>
+              <Label htmlFor={id}>{t(fld.label)}{fld.required && <span className="text-destructive"> *</span>}</Label>
+              {fld.type === "textarea" ? (
+                <Textarea id={id} rows={3} value={String(values[fld.name] ?? "")} onChange={(e) => set(fld.name, e.target.value)} maxLength={fld.maxLength} disabled={busy} />
+              ) : (
+                <Input id={id} type={fld.type === "password" ? "password" : fld.type === "email" ? "email" : "text"} inputMode={fld.type === "number" ? "numeric" : undefined} className={cls} value={String(values[fld.name] ?? "")} onChange={(e) => set(fld.name, e.target.value)} placeholder={fld.placeholder} maxLength={fld.maxLength} disabled={busy} />
+              )}
+              {fld.help && <p className="text-xs text-muted-foreground">{fld.help}</p>}
+            </div>
+          );
+        })}
+      </div>
+      {afterFields}
+      <DialogFooter>
+        <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={busy}>{t("Cancel")}</Button>
+        <Button type="submit" size="sm" disabled={busy}>{busy ? t("Saving…") : submitLabel ?? t("Save")}</Button>
+      </DialogFooter>
+    </form>
   );
 }
 
@@ -200,5 +209,3 @@ export async function deleteEntity(path: string, what: string): Promise<boolean>
   }
 }
 
-/** Extra dialog content slot (unused placeholder for extensibility). */
-export type EntityDialogExtra = ReactNode;

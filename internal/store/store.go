@@ -34,9 +34,11 @@ type Store struct {
 	Traffic     *TrafficRepo
 	Atlas       *AtlasRepo
 	Docstore    *DocstoreRepo
-	Logs        *LogRepo
-	Tasks       *TaskRepo
-	Contacts    *ContactRepo
+	// PasswordResets is wired by the App (needs the APP_KEY derived hash key).
+	PasswordResets *PasswordResetRepo
+	Logs           *LogRepo
+	Tasks          *TaskRepo
+	Contacts       *ContactRepo
 }
 
 // New builds a Store.

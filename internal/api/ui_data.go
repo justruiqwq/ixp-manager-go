@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"ixpm/internal/app"
+	"ixpm/internal/db"
 	"ixpm/internal/models"
 	"ixpm/internal/store"
 )
@@ -375,7 +376,12 @@ func (h *Handler) UIUsers(w http.ResponseWriter, r *http.Request) {
 	// Search("") matches everything via LIKE '%%'.
 	type urow struct {
 		store.UserSearchRow
-		Disabled bool `json:"disabled"`
+		Disabled         bool          `json:"disabled"`
+		AuthorisedMobile db.NullString `json:"authorisedMobile"`
+		CustID           db.NullInt64  `json:"custid"`
+		Creator          db.NullString `json:"creator"`
+		CreatedAt        db.Time       `json:"created_at"`
+		TwoFactorEnabled bool          `json:"two_factor_enabled"`
 	}
 	out := []urow{}
 	members := map[int64]bool{}
@@ -396,7 +402,11 @@ func (h *Handler) UIUsers(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		out = append(out, urow{UserSearchRow: u, Disabled: full.IsDisabled()})
+		row := urow{UserSearchRow: u, Disabled: full.IsDisabled(), AuthorisedMobile: full.AuthorisedMobile, CustID: full.CustID, Creator: full.Creator, CreatedAt: full.CreatedAt}
+		if tf, err := h.App.Store.Users.TwoFA(r.Context(), full.ID); err == nil {
+			row.TwoFactorEnabled = tf.Enabled
+		}
+		out = append(out, row)
 	}
 	app.JSON(w, http.StatusOK, out, false)
 }

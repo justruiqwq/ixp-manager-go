@@ -34,7 +34,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Redirect unauthenticated users away from protected pages.
   useEffect(() => {
     if (query.isLoading || pending2fa) return;
-    if (!user && !window.location.pathname.startsWith("/login")) {
+    const path = window.location.pathname;
+    if (!user && !path.startsWith("/login") && !path.startsWith("/password/")) {
       navigate(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`, { replace: true });
     }
   }, [user, query.isLoading, pending2fa, navigate]);

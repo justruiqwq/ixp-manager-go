@@ -120,11 +120,28 @@ export const IrrdbConfigsPage = () => (
     title={t("IRRDB sources")} description={t("IRR database sources used to resolve member AS-SETs.")}
     endpoint="/api/v4/ui/irrdb-configs"
     entity="irrdb-configs" createLabel={t("New IRRDB source")}
+
     filterFields={(r: any) => [r.host, r.source, r.notes]}
     columns={[
       { accessorKey: "source", header: t("Source"), cell: ({ row }: any) => <span className="font-medium">{row.original.source}</span> },
       { accessorKey: "host", header: t("Host"), cell: ({ getValue }: any) => <span className="font-mono text-xs">{getValue() as string}</span> },
       { accessorKey: "notes", header: t("Notes") },
+    ]}
+  />
+);
+
+export const CustomerTagsPage = () => (
+  <SimpleListPage
+    title={t("Customer tags")}
+    description={t("Tags for grouping members (shown on the member list and details).")}
+    endpoint="/api/v4/ui/customer-tags"
+    entity="customer-tags" createLabel={t("New customer tag")}
+    filterFields={(r: any) => [r.tag, r.display_as, r.description]}
+    columns={[
+      { accessorKey: "tag", header: t("Tag"), cell: ({ row }: any) => <span className="font-medium font-mono text-xs">{row.original.tag}</span> },
+      { accessorKey: "display_as", header: t("Display as") },
+      { accessorKey: "description", header: t("Description"), cell: ({ getValue }: any) => <span className="text-muted-foreground">{getValue() as string}</span> },
+      { accessorKey: "internal_only", header: t("Internal"), cell: ({ row }: any) => <StatusBadge tone={row.original.internal_only ? "default" : "outline"}>{row.original.internal_only ? t("Yes") : t("No")}</StatusBadge> },
     ]}
   />
 );
@@ -147,6 +164,7 @@ export const NetworkInfoPage = () => (
   <SimpleListPage
     title={t("Network info")} description={t("Peering LAN prefixes advertised per VLAN/protocol.")}
     endpoint="/api/v4/ui/network-info"
+    entity="network-info" createLabel={t("New network info")}
     filterFields={(r: any) => [r.network, r.vlan_name, String(r.masklen)]}
     columns={[
       { accessorKey: "vlan_name", header: t("VLAN"), cell: ({ row }: any) => <span className="font-medium">{row.original.vlan_name}</span> },

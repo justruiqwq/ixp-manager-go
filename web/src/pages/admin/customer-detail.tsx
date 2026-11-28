@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, Mail, MapPin, Receipt, Building2, Pencil } from "lucide-react";
+import { ArrowLeft, ExternalLink, Mail, MapPin, Receipt, Building2, Pencil, Trash2 } from "lucide-react";
 import { get, post } from "@/lib/api";
 import type { CustomerDetail, CustomerNote } from "@/lib/types";
 import { PageHeader, StatusBadge, DetailList, CardSection, EmptyState } from "@/components/app/page";
@@ -19,6 +19,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { CUST_STATUS, PRIVS_SHORT, formatDate } from "@/lib/format";
 import { useSession } from "@/context/session";
+import { UserAddToCustomerDialog, UserCreateDialog } from "@/pages/admin/users";
+import { deleteEntity } from "@/components/app/entity-dialog";
 import { t } from "@/i18n";
 
 export function CustomerDetailPage() {
@@ -97,7 +99,7 @@ export function CustomerDetailPage() {
           {(c.interfaces ?? []).length === 0 ? <EmptyState title={t("No virtual interfaces")} description={t("Provisioning of interfaces is available via the API v4 and the provisioning UI.")} /> : (c.interfaces ?? []).map((vi) => <InterfaceCard key={vi.id} vi={vi} />)}
         </TabsContent>
         <TabsContent value="users" className="mt-4">
-          <UsersTable c={c} />
+          <UsersTable c={c} onChanged={() => refetch()} />
         </TabsContent>
         <TabsContent value="contacts" className="mt-4">
           <Table>
@@ -177,21 +179,30 @@ function FiltersTable({ filters }: { filters: CustomerDetail["route_server_filte
   );
 }
 
-function UsersTable({ c }: { c: CustomerDetail }) {
+function UsersTable({ c, onChanged }: { c: CustomerDetail; onChanged?: () => void }) {
   const { user: me } = useSession();
+  const [create, setCreate] = useState(false);
+  const [add, setAdd] = useState(false);
   const setPrivs = async (c2uId: number, privs: string) => {
     try {
       await post(`/api/v4/ui/customer-to-users/${c2uId}/privs`, { privs: Number(privs) });
       toast.success(t("Privileges updated"));
-      // Simple refresh
-      window.location.reload();
+      onChanged?.();
     } catch (e) {
       toast.error((e as Error).message);
     }
   };
+  const remove = async (c2uId: number) => {
+    if (await deleteEntity(`/api/v4/ui/customer-to-users/${c2uId}/delete`, t("user membership"))) onChanged?.();
+  };
   return (
-    <Table>
-      <TableHeader><TableRow><TableHead>{t("User")}</TableHead><TableHead>{t("Username")}</TableHead><TableHead>{t("Email")}</TableHead><TableHead>{t("Privilege")}</TableHead><TableHead>{t("Last login")}</TableHead></TableRow></TableHeader>
+    <div className="space-y-3">
+      <div className="flex flex-wrap justify-end gap-2">
+        {me?.is_superuser && <Button variant="outline" size="sm" onClick={() => setAdd(true)}>{t("Add existing user")}</Button>}
+        <Button size="sm" onClick={() => setCreate(true)}>{t("New user")}</Button>
+      </div>
+      <Table>
+      <TableHeader><TableRow><TableHead>{t("User")}</TableHead><TableHead>{t("Username")}</TableHead><TableHead>{t("Email")}</TableHead><TableHead>{t("Privilege")}</TableHead><TableHead>{t("Last login")}</TableHead>{me?.is_superuser && <TableHead className="w-16" />}</TableRow></TableHeader>
       <TableBody>
         {c.users.map((u) => (
           <TableRow key={u.id}>
@@ -203,14 +214,18 @@ function UsersTable({ c }: { c: CustomerDetail }) {
                 <select className="h-8 rounded-md border bg-transparent px-2 text-sm" value={String(u.privs)} onChange={(e) => setPrivs(u.id, e.target.value)}>
                   {[1, 2, 3].map((p) => <option key={p} value={p}>{PRIVS_SHORT[p]} — {t(u.privs_text && p === u.privs ? u.privs_text : ["", "Customer User", "Customer Administrator", "Superuser"][p] ?? "")}</option>)}
                 </select>
-              ) : <StatusBadge tone={u.privs === 3 ? "destructive" : u.privs === 2 ? "default" : "secondary"}>{u.privs_text}</StatusBadge>}
+              ) : <StatusBadge tone={u.privs === 3 ? "destructive" : u.privs === 2 ? "default" : "secondary"}>{t(u.privs_text ?? "")}</StatusBadge>}
             </TableCell>
             <TableCell className="text-muted-foreground">{u.last_login_date ? formatDate(u.last_login_date, true) : t("never")}{u.last_login_from ? ` · ${u.last_login_from}` : ""}</TableCell>
+            {me?.is_superuser && <TableCell className="text-right"><Button variant="ghost" size="icon-sm" title={t("Remove from customer")} className="text-destructive" onClick={() => remove(u.id)}><Trash2 /></Button></TableCell>}
           </TableRow>
         ))}
-        {c.users.length === 0 && <TableRow><TableCell colSpan={5} className="text-muted-foreground">{t("No users.")}</TableCell></TableRow>}
+        {c.users.length === 0 && <TableRow><TableCell colSpan={6} className="text-muted-foreground">{t("No users.")}</TableCell></TableRow>}
       </TableBody>
-    </Table>
+      </Table>
+      <UserCreateDialog open={create} onClose={() => { setCreate(false); onChanged?.(); }} custId={c.id} />
+      <UserAddToCustomerDialog open={add} onClose={() => { setAdd(false); onChanged?.(); }} custId={c.id} />
+    </div>
   );
 }
 

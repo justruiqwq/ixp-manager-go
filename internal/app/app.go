@@ -75,6 +75,7 @@ func New(cfg *config.Config, env *config.Env, baseDir string, opts ...Option) (*
 		}
 	}
 	a.CSRFSecret = deriveKey(cfg.App.Key, "csrf")
+	a.Store.PasswordResets = store.NewPasswordResetRepo(d.DB, deriveKey(cfg.App.Key, "password-resets"))
 	sessStore, err := newSessionStore(cfg, baseDir)
 	if err != nil {
 		return nil, err

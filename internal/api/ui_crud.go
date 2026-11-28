@@ -572,6 +572,72 @@ var entitySpecs = map[string]entitySpec{
 		{"exclude_from_ixf_export", "bool", false, 0, false, nil},
 		{"notes", "text", false, 0, false, nil},
 	}, nil, nil},
+	"contact-groups": {"contact_group", "Contact group", []entityField{
+		{"name", "string", true, 20, false, func(h *Handler, r *http.Request, v string, id int64, _ map[string]any) string {
+			if !h.isUnique(r, "contact_group", "name", v, id) {
+				return "The name has already been taken."
+			}
+			return ""
+		}},
+		{"description", "string", true, 255, false, nil},
+		{"type", "string", true, 20, false, func(h *Handler, _ *http.Request, v string, _ int64, _ map[string]any) string {
+			if _, ok := h.App.Config.ContactGroup.Types[v]; !ok {
+				return "The selected type is invalid."
+			}
+			return ""
+		}},
+		{"limited_to", "int", true, 0, false, func(_ *Handler, _ *http.Request, v string, _ int64, _ map[string]any) string {
+			if app.Atoi64(v) < 0 {
+				return "The limited to must be at least 0."
+			}
+			return ""
+		}},
+		{"active", "bool", false, 0, false, nil},
+	}, map[string]any{"active": 1, "limited_to": 0, "type": "ROLE"}, nil},
+	"customer-tags": {"cust_tag", "Customer tag", []entityField{
+		{"tag", "string", true, 255, false, func(h *Handler, r *http.Request, v string, id int64, _ map[string]any) string {
+			if !h.isUnique(r, "cust_tag", "tag", v, id) {
+				return "The tag has already been taken."
+			}
+			return ""
+		}},
+		{"display_as", "string", true, 255, false, nil},
+		{"description", "text", false, 0, false, nil},
+		{"internal_only", "bool", false, 0, false, nil},
+	}, nil, nil},
+	"network-info": {"networkinfo", "Network info", []entityField{
+		{"vlanid", "int", true, 0, false, func(h *Handler, r *http.Request, v string, _ int64, _ map[string]any) string {
+			if !h.existsRow(r, "vlan", app.Atoi64(v)) {
+				return "The selected vlanid is invalid."
+			}
+			return ""
+		}},
+		{"protocol", "int", true, 0, false, func(_ *Handler, _ *http.Request, v string, _ int64, _ map[string]any) string {
+			if app.Atoi64(v) != 4 && app.Atoi64(v) != 6 {
+				return "The selected protocol is invalid."
+			}
+			return ""
+		}},
+		{"network", "string", true, 255, false, func(_ *Handler, _ *http.Request, v string, _ int64, in map[string]any) string {
+			if !isIP(v, formValue(in, "protocol") == "4", formValue(in, "protocol") == "6") {
+				return "The network must be a valid IP address for the protocol."
+			}
+			return ""
+		}},
+		{"masklen", "int", true, 0, false, func(_ *Handler, _ *http.Request, v string, _ int64, in map[string]any) string {
+			n := app.Atoi64(v)
+			if formValue(in, "protocol") == "4" && (n < 16 || n > 29) {
+				return "The masklen must be between 16 and 29."
+			}
+			if formValue(in, "protocol") == "6" && (n < 32 || n > 64) {
+				return "The masklen must be between 32 and 64."
+			}
+			return ""
+		}},
+		{"rs1address", "string", false, 40, false, nil},
+		{"rs2address", "string", false, 40, false, nil},
+		{"dnsfile", "string", false, 255, false, nil},
+	}, nil, nil},
 	"irrdb-configs": {"irrdbconfig", "IRRDB source", []entityField{
 		{"host", "string", true, 255, false, nil},
 		{"source", "string", true, 255, false, nil},
@@ -734,6 +800,7 @@ func (h *Handler) UIEntityDelete(w http.ResponseWriter, r *http.Request) {
 		"vendor":         "SELECT COUNT(*) FROM switch WHERE vendorid = ?",
 		"infrastructure": "SELECT (SELECT COUNT(*) FROM vlan WHERE infrastructureid = ?) + (SELECT COUNT(*) FROM switch WHERE infrastructure = ?) + (SELECT COUNT(*) FROM cust WHERE infrastructure = ?)",
 		"irrdbconfig":    "SELECT COUNT(*) FROM cust WHERE irrdb = ?",
+		"contact_group":  "SELECT COUNT(*) FROM contact_to_group WHERE contact_group_id = ?",
 	}
 	if q, ok := inUse[spec.table]; ok {
 		var n int
@@ -751,6 +818,8 @@ func (h *Handler) UIEntityDelete(w http.ResponseWriter, r *http.Request) {
 	var derr error
 	if spec.table == "irrdbconfig" {
 		derr = h.App.Store.Irrdb.DeleteIrrdbConfig(r.Context(), id)
+	} else if spec.table == "contact_group" {
+		derr = h.App.Store.Contacts.DeleteContactGroup(r.Context(), id)
 	} else {
 		_, derr = h.App.DB.ExecContext(r.Context(), "DELETE FROM `"+spec.table+"` WHERE id = ?", id)
 	}
