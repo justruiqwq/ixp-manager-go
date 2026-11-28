@@ -207,6 +207,12 @@ func (r *PatchPanelRepo) PanelByID(ctx context.Context, id int64) (*models.Patch
 	if p.CabinetID.Valid {
 		var c models.Cabinet
 		if err := get(ctx, r.db, &c, "SELECT * FROM cabinet WHERE id = ?", p.CabinetID.Int64); err == nil {
+			if c.LocationID.Valid {
+				var l models.Location
+				if err := get(ctx, r.db, &l, "SELECT * FROM location WHERE id = ?", c.LocationID.Int64); err == nil {
+					c.Location = &l
+				}
+			}
 			p.Cabinet = &c
 		}
 	}
@@ -1529,4 +1535,37 @@ func (r *AtlasRepo) ResultFor(ctx context.Context, measurementID int64) (*models
 		return nil, err
 	}
 	return &res, nil
+}
+
+// LogoFor returns a customer's logo (nil when none).
+func (r *CustomerRepo) LogoFor(ctx context.Context, custID int64) (*models.Logo, error) {
+	var l models.Logo
+	if err := get(ctx, r.db, &l, "SELECT * FROM logos WHERE customer_id = ? ORDER BY id DESC LIMIT 1", custID); err != nil {
+		return nil, err
+	}
+	return &l, nil
+}
+
+// CreateLogo inserts a logo row.
+func (r *CustomerRepo) CreateLogo(ctx context.Context, l *models.Logo) error {
+	res, err := r.db.ExecContext(ctx, "INSERT INTO logos (customer_id, type, original_name, stored_name, uploaded_by, width, height, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+		l.CustomerID, l.Type, l.OriginalName, l.StoredName, l.UploadedBy, l.Width, l.Height, db.Now(), db.Now())
+	if err != nil {
+		return err
+	}
+	l.ID, _ = res.LastInsertId()
+	return nil
+}
+
+// DeleteLogo removes a logo row.
+func (r *CustomerRepo) DeleteLogo(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, "DELETE FROM logos WHERE id = ?", id)
+	return err
+}
+
+// CustomerFilesAll lists every docstore file of a customer (all directories).
+func (r *DocstoreRepo) CustomerFilesAll(ctx context.Context, custID int64) ([]models.DocstoreCustomerFile, error) {
+	var out []models.DocstoreCustomerFile
+	err := selectRows(ctx, r.db, &out, "SELECT * FROM docstore_customer_files WHERE cust_id = ? ORDER BY id", custID)
+	return out, err
 }

@@ -114,6 +114,12 @@ export function SwitchFormDialog({ open, onClose, sw }: { open: boolean; onClose
 // Simple entities
 // ---------------------------------------------------------------------------
 
+/** Console server connection baud rates (ConsoleServerConnection::$SPEED). */
+export const CONSOLE_SPEEDS = [300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 115200, 230400];
+/** Console server connection constants (ConsoleServerConnection::$PARITY / $FLOW_CONTROL / $STOP_BITS). */
+export const CONSOLE_PARITY: Record<number, string> = { 1: "even", 2: "odd", 3: "none" };
+export const CONSOLE_FLOW_CONTROL: Record<number, string> = { 1: "none", 2: "rts/cts", 3: "xon/xoff" };
+
 const SIMPLE: Record<string, { title: string; create: string; fields: EntityField[] }> = {
   vlans: {
     title: "VLAN", create: "New VLAN",
@@ -221,19 +227,60 @@ const SIMPLE: Record<string, { title: string; create: string; fields: EntityFiel
       f("notes", "Notes", { type: "textarea", wide: true }),
     ],
   },
+  "console-servers": {
+    title: "Console server", create: "New console server",
+    fields: [
+      f("name", "Name", { required: true, maxLength: 255 }),
+      f("hostname", "Hostname", { required: true, maxLength: 255, mono: true, help: t("FQDN or IP address of the console server.") }),
+      f("cabinet_id", "Rack", { type: "select", required: true, optionsEndpoint: "/api/v4/ui/options/cabinets", optionLabel: "name" }),
+      f("vendor_id", "Vendor", { type: "select", required: true, optionsEndpoint: "/api/v4/ui/options/vendors", optionLabel: "name" }),
+      f("model", "Model", { maxLength: 255 }),
+      f("serialNumber", "Serial number", { maxLength: 255 }),
+      f("active", "Active", { type: "checkbox" }),
+      f("notes", "Notes", { type: "textarea", wide: true }),
+    ],
+  },
+  "console-server-connections": {
+    title: "Console server connection", create: "New console server connection",
+    fields: [
+      f("console_server_id", "Console server", { type: "select", required: true, optionsEndpoint: "/api/v4/ui/options/console-servers", optionLabel: "name" }),
+      f("custid", "Customer", { type: "select", required: true, optionsEndpoint: "/api/v4/ui/options/customers", optionLabel: "name" }),
+      f("description", "Description", { required: true, maxLength: 255 }),
+      f("port", "Port", { required: true, maxLength: 255, mono: true }),
+      f("speed", "Speed (baud)", { type: "select", options: CONSOLE_SPEEDS.map((x) => ({ value: String(x), label: String(x) })) }),
+      f("parity", "Parity", { type: "select", options: [{ value: "1", label: "even" }, { value: "2", label: "odd" }, { value: "3", label: "none" }] }),
+      f("stopbits", "Stop bits", { type: "select", options: [{ value: "1", label: "1" }, { value: "2", label: "2" }] }),
+      f("flowcontrol", "Flow control", { type: "select", options: [{ value: "1", label: "none" }, { value: "2", label: "rts/cts" }, { value: "3", label: "xon/xoff" }] }),
+      f("autobaud", "Autobaud", { type: "checkbox", help: t("Speed, parity, stop bits and flow control are ignored when autobaud is on.") }),
+      f("notes", "Notes", { type: "textarea", wide: true }),
+    ],
+  },
+  "cust-kit": {
+    title: "Colocated equipment", create: "New colocated equipment",
+    fields: [
+      f("name", "Name", { required: true, maxLength: 255 }),
+      f("custid", "Customer", { type: "select", required: true, optionsEndpoint: "/api/v4/ui/options/customers", optionLabel: "name" }),
+      f("cabinetid", "Rack", { type: "select", required: true, optionsEndpoint: "/api/v4/ui/options/cabinets", optionLabel: "name" }),
+      f("descr", "Description", { maxLength: 255 }),
+    ],
+  },
 };
 
-export function SimpleEntityDialog({ entity, open, onClose, row }: { entity: string; open: boolean; onClose: () => void; row?: Record<string, unknown> | null }) {
+
+export function SimpleEntityDialog({ entity, open, onClose, row, extraInitial, onSaved }: { entity: string; open: boolean; onClose: () => void; row?: Record<string, unknown> | null; extraInitial?: Record<string, unknown>; onSaved?: (id: number) => void }) {
   const qc = useQueryClient();
   const spec = SIMPLE[entity];
   const submit = async (v: EntityValues) => {
-    const numeric = ["number", "infrastructureid", "locationid", "height", "u_counts_from", "pdb_facility_id", "peeringdb_ix_id", "ixf_ix_id", "vlanid", "protocol", "masklen", "limited_to"];
+    const numeric = ["number", "infrastructureid", "locationid", "height", "u_counts_from", "pdb_facility_id", "peeringdb_ix_id", "ixf_ix_id", "vlanid", "protocol", "masklen", "limited_to", "custid", "cabinetid", "cabinet_id", "vendor_id", "console_server_id", "speed", "parity", "stopbits", "flowcontrol"];
     const body: Record<string, unknown> = { ...v };
-    for (const k of numeric) if (k in body) body[k] = Number(body[k]) || 0;
-    const r = await api<{ message: string }>(`/api/v4/ui/${entity}` + (row ? `/${row.id}` : ""), { method: "POST", body });
+    for (const k of numeric) if (k in body) body[k] = body[k] === "" || body[k] === undefined ? null : Number(body[k]);
+    const r = await api<{ message: string; id?: number }>(`/api/v4/ui/${entity}` + (row ? `/${row.id}` : ""), { method: "POST", body });
     toastMsg(t(r.message ?? ""));
     qc.invalidateQueries({ queryKey: [`/api/v4/ui/${entity}`] });
     qc.invalidateQueries({ queryKey: ["entity-options"] });
+    qc.invalidateQueries({ queryKey: ["/api/v4/ui/console-servers"] });
+    qc.invalidateQueries({ queryKey: ["/api/v4/ui/console-server-connections"] });
+    if (r.id) onSaved?.(r.id);
   };
   if (!spec) return null;
   return (
@@ -242,7 +289,7 @@ export function SimpleEntityDialog({ entity, open, onClose, row }: { entity: str
       onOpenChange={(o) => !o && onClose()}
       title={row ? t("Edit {what}", { what: spec.title }) : spec.create}
       fields={spec.fields}
-      initial={row ?? { u_counts_from: entity === "cabinets" ? "1" : undefined }}
+      initial={row ? { ...row, ...extraInitial } : { u_counts_from: entity === "cabinets" ? "1" : undefined, active: entity === "console-servers" ? true : undefined, ...extraInitial }}
       onSubmit={submit}
       submitLabel={row ? t("Save") : t("Create")}
     />

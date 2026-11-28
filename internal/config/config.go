@@ -113,6 +113,8 @@ type IXPConfig struct {
 		BGPQ4Path            string
 		DefaultMaxPrefixes   int
 		DefaultMaxPrefixesV6 int
+		MinV4SubnetSize      int
+		MinV6SubnetSize      int
 	}
 	Exec struct {
 		Arping string
@@ -442,6 +444,9 @@ type MailConfig struct {
 	Encryption  string
 	FromAddress string
 	FromName    string
+	// AlertsRecipient is mail.alerts_recipient (IDENTITY_ALERTS_NAME / IDENTITY_ALERTS_EMAIL).
+	AlertsRecipientName    string
+	AlertsRecipientAddress string
 }
 
 type MailingListConfig struct {
@@ -560,6 +565,8 @@ func (c *Config) fill(e *Env, baseDir string) {
 	c.IXP.PeeringManager.TestDate = e.StringOpt("PEERING_MANAGER_TESTDATE", "")
 	c.IXP.PeeringMatrixLookbackDays = e.Int("IXP_PEERING_MATRIX_LOOKBACK_DAYS", 28)
 	c.IXP.IRRDB.Utility = e.StringOpt("IXP_IRRDB_UTILITY", "bgpq3")
+	c.IXP.IRRDB.MinV4SubnetSize = e.Int("IXP_IRRDB_MIN_V4_SUBNET_SIZE", 24)
+	c.IXP.IRRDB.MinV6SubnetSize = e.Int("IXP_IRRDB_MIN_V6_SUBNET_SIZE", 48)
 	c.IXP.IRRDB.BGPQ3Path = e.StringOpt("IXP_IRRDB_BGPQ3_PATH", "bgpq3")
 	c.IXP.IRRDB.BGPQ4Path = e.StringOpt("IXP_IRRDB_BGPQ4_PATH", "bgpq4")
 	c.IXP.IRRDB.DefaultMaxPrefixes = e.Int("IXP_IRRDB_DEFAULT_MAXPREFIXES", 20)
@@ -792,6 +799,8 @@ func (c *Config) fill(e *Env, baseDir string) {
 	c.Mail.Encryption = e.StringOpt("MAIL_ENCRYPTION", "")
 	c.Mail.FromAddress = e.StringOpt("MAIL_FROM_ADDRESS", id.Email)
 	c.Mail.FromName = e.StringOpt("MAIL_FROM_NAME", id.Sitename)
+	c.Mail.AlertsRecipientAddress = e.StringNullable("IDENTITY_ALERTS_EMAIL")
+	c.Mail.AlertsRecipientName = e.StringOpt("IDENTITY_ALERTS_NAME", "IXP Manager Alerts")
 
 	// ---- mailing lists ----
 	c.MailLists.Enabled = false

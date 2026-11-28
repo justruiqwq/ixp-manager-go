@@ -14,6 +14,7 @@ import { RouterDetailPage } from "@/pages/admin/router-detail";
 import { RoutersPage, SwitchesPage, VlansPage } from "@/pages/admin/lists";
 import { UsersPage } from "@/pages/admin/users";
 import { LocationsPage, CabinetsPage, VendorsPage, InfrastructuresPage, IrrdbConfigsPage, CustomerTagsPage, NetworkInfoPage } from "@/pages/admin/simple";
+import { ConsoleServersPage, ConsoleServerDetailPage, ConsoleServerConnectionsPage, CustKitPage } from "@/pages/admin/facilities";
 import { InterfacesPage, InterfaceEditorPage } from "@/pages/admin/interfaces";
 import { CoreBundlesPage } from "@/pages/admin/core-bundles";
 import { ContactsPage } from "@/pages/admin/contacts";
@@ -23,6 +24,13 @@ import { CustomerFormPage, CustomerBillingPage } from "@/pages/admin/customer-fo
 import { PatchPanelsAdminPage, PatchPanelDetailPage, PatchPanelPortsPage, PatchPanelPortViewPage } from "@/pages/admin/patch-panels";
 import { DocstorePage, DocstoreCustomerPage, AdminDocstorePage, AdminDocstoreCustomersPage, AdminDocstoreCustomerPage } from "@/pages/docstore";
 import { StatisticsPage } from "@/pages/statistics";
+import { SearchPage } from "@/pages/search";
+import { LogsPage, LoginHistoryPage, LoginHistoryUserPage } from "@/pages/admin/logs";
+import { SettingsPage } from "@/pages/admin/settings";
+import { ValidationPage } from "@/pages/admin/validation";
+import { IxfComparePage } from "@/pages/admin/ixf-compare";
+import { IrrdbSummaryPage, IrrdbListPage } from "@/pages/admin/irrdb";
+import { MembersStatsPage, MemberStatsPage, LeagueTablePage, UtilisationPage, P2pTablePage } from "@/pages/statistics-pages";
 import { LookingGlassPage } from "@/pages/looking-glass";
 import { ProfilePage, ApiKeysPage } from "@/pages/profile";
 import { TwoFactorGate } from "@/pages/two-factor";
@@ -94,7 +102,11 @@ export default function App() {
         <Route path="/admin/cabinets" element={<CabinetsPage />} />
         <Route path="/admin/vendors" element={<VendorsPage />} />
         <Route path="/admin/infrastructures" element={<InfrastructuresPage />} />
-        <Route path="/admin/irrdb" element={<IrrdbConfigsPage />} />
+        <Route path="/admin/irrdb" element={<IrrdbSummaryPage />} />
+        <Route path="/admin/irrdb-configs" element={<IrrdbConfigsPage />} />
+        <Route path="/admin/irrdb/:cust/:type/:protocol" element={<IrrdbListPage />} />
+        <Route path="/admin/statistics/league-table" element={<LeagueTablePage />} />
+        <Route path="/admin/statistics/utilisation" element={<UtilisationPage />} />
         <Route path="/admin/patch-panels" element={<PatchPanelsAdminPage />} />
         <Route path="/admin/patch-panels/ports" element={<PatchPanelPortsPage />} />
         <Route path="/admin/patch-panels/:id" element={<PatchPanelDetailPage />} />
@@ -104,12 +116,26 @@ export default function App() {
         <Route path="/admin/contacts" element={<ContactsPage />} />
         <Route path="/admin/customer-tags" element={<CustomerTagsPage />} />
         <Route path="/admin/network-info" element={<NetworkInfoPage />} />
+        <Route path="/admin/console-servers" element={<ConsoleServersPage />} />
+        <Route path="/admin/console-servers/:id" element={<ConsoleServerDetailPage />} />
+        <Route path="/admin/console-server-connections" element={<ConsoleServerConnectionsPage />} />
+        <Route path="/admin/cust-kit" element={<CustKitPage />} />
         </Route>
         <Route path="/docstore" element={<DocstorePage />} />
         <Route path="/docstorec" element={<DocstoreCustomerPage />} />
         <Route path="/patch-panel-port/:id" element={<PatchPanelPortViewPage />} />
         <Route path="/layer2-addresses/:vli" element={<Layer2AddressVliPage />} />
         <Route path="/statistics" element={<StatisticsPage />} />
+        <Route path="/statistics/members" element={<MembersStatsPage />} />
+        <Route path="/statistics/members/:id" element={<MemberStatsPage />} />
+        <Route path="/statistics/p2p-table" element={<P2pTablePage />} />
+        <Route path="/search" element={<SearchPage />} />
+        <Route path="/admin/logs" element={<LogsPage />} />
+        <Route path="/admin/settings" element={<SettingsPage />} />
+        <Route path="/admin/validation" element={<ValidationPage />} />
+        <Route path="/admin/utils/ixf-compare" element={<IxfComparePage />} />
+        <Route path="/admin/login-history" element={<LoginHistoryPage />} />
+        <Route path="/admin/login-history/:id" element={<LoginHistoryUserPage />} />
         <Route path="/looking-glass" element={<LookingGlassPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/profile/api-keys" element={<ApiKeysPage />} />

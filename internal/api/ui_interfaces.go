@@ -460,6 +460,9 @@ func (h *Handler) UIWizardStore(w http.ResponseWriter, r *http.Request) {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditCreate(r, "virtualinterface", "VirtualInterface", vi.ID)
+	h.auditCreate(r, "physicalinterface", "PhysicalInterface", pi.ID)
+	h.auditCreate(r, "vlaninterface", "VlanInterface", vli.ID)
 	d, _ := h.interfaceDetail(r, vi.ID)
 	out := map[string]any{"success": true, "message": "Virtual interface created.", "id": vi.ID, "interface": d}
 	if warn := h.irrdbWarning(r, vli, vi); warn != "" {
@@ -691,15 +694,22 @@ func (h *Handler) UIPhysicalInterfaceStore(w http.ResponseWriter, r *http.Reques
 	}
 	infos, warns := h.setBundleDetails(r, vi)
 	msg := "Physical interface updated."
+	before := map[string]any(nil)
+	if id != 0 {
+		before = h.rowAttrs(r.Context(), "physicalinterface", id)
+	}
 	if id == 0 {
 		msg = "Physical interface created."
 		if err := h.App.Store.Interfaces.CreatePhysicalInterface(r.Context(), pi); err != nil {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.auditCreate(r, "physicalinterface", "PhysicalInterface", pi.ID)
 	} else if err := h.App.Store.Interfaces.UpdatePhysicalInterface(r.Context(), pi); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
+	} else {
+		h.auditUpdate(r, "physicalinterface", "PhysicalInterface", pi.ID, before)
 	}
 	if ok, ferr := h.processFanout(r, pi, vi, formBool(in, "fanout"), app.Atoi64(formValue(in, "switch-port-fanout"))); !ok {
 		app.JSON(w, http.StatusUnprocessableEntity, map[string]any{"success": false, "message": ferr}, false)
@@ -788,6 +798,10 @@ func (h *Handler) UIVlanInterfaceStore(w http.ResponseWriter, r *http.Request) {
 	// Insert / update inside the same transaction as the address rows so the FK
 	// on ipv4addressid / ipv6addressid can see an address created by setIp.
 	msg := "VLAN interface updated."
+	vliBefore := map[string]any(nil)
+	if id != 0 {
+		vliBefore = h.rowAttrs(r.Context(), "vlaninterface", id)
+	}
 	if id == 0 {
 		msg = "VLAN interface created."
 		if err := tx.CreateVLI(r.Context(), vli); err != nil {
@@ -799,6 +813,11 @@ func (h *Handler) UIVlanInterfaceStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = tx.Commit()
+	if id == 0 {
+		h.auditCreate(r, "vlaninterface", "VlanInterface", vli.ID)
+	} else {
+		h.auditUpdate(r, "vlaninterface", "VlanInterface", vli.ID, vliBefore)
+	}
 	vi, _ := h.App.Store.Interfaces.VirtualInterfaceByID(r.Context(), viID)
 	out := map[string]any{"success": true, "message": msg, "id": vli.ID}
 	if vi != nil {
@@ -818,7 +837,9 @@ func (h *Handler) UIVlanInterfaceDelete(w http.ResponseWriter, r *http.Request) 
 		app.JSONNotFound(w, r)
 		return
 	}
+	before := h.rowAttrs(r.Context(), "vlaninterface", id)
 	_ = h.App.Store.Interfaces.DeleteVlanInterface(r.Context(), id)
+	h.auditDelete(r, "VlanInterface", id, before)
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "VLAN interface deleted."}, false)
 }
 
@@ -858,6 +879,7 @@ func (h *Handler) UIVlanInterfaceDuplicate(w http.ResponseWriter, r *http.Reques
 	}
 	_, _ = tx.Exec(r.Context(), "INSERT INTO l2address (vlan_interface_id, mac, firstseen, lastseen, created_at, updated_at) SELECT ?, mac, firstseen, lastseen, NOW(), NOW() FROM l2address WHERE vlan_interface_id = ?", vli.ID, src.ID)
 	_ = tx.Commit()
+	h.auditCreate(r, "vlaninterface", "VlanInterface", vli.ID)
 	out := map[string]any{"success": true, "message": "VLAN interface duplicated.", "id": vli.ID}
 	if vi, err := h.App.Store.Interfaces.VirtualInterfaceByID(r.Context(), src.VirtualInterfaceID.Int64); err == nil {
 		if warn := h.irrdbWarning(r, vli, vi); warn != "" {
@@ -923,18 +945,22 @@ func (h *Handler) UISflowReceiverStore(w http.ResponseWriter, r *http.Request) {
 	id := paramInt(r, "id")
 	s := &models.SflowReceiver{VirtualInterfaceID: db.Int64From(viID), DstIP: dstIP, DstPort: port}
 	msg := "sFlow receiver updated."
+	sBefore := map[string]any(nil)
 	if id != 0 {
 		s.ID = id
+		sBefore = h.rowAttrs(r.Context(), "sflow_receiver", id)
 		if err := h.App.Store.Interfaces.UpdateSflowReceiver(r.Context(), s); err != nil {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.auditUpdate(r, "sflow_receiver", "SflowReceiver", s.ID, sBefore)
 	} else {
 		msg = "sFlow receiver created."
 		if err := h.App.Store.Interfaces.CreateSflowReceiver(r.Context(), s); err != nil {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.auditCreate(r, "sflow_receiver", "SflowReceiver", s.ID)
 	}
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": msg, "id": s.ID}, false)
 }
@@ -946,6 +972,18 @@ func (h *Handler) UISflowReceiverDelete(w http.ResponseWriter, r *http.Request) 
 		app.JSONNotFound(w, r)
 		return
 	}
+	before := h.rowAttrs(r.Context(), "sflow_receiver", id)
 	_ = h.App.Store.Interfaces.DeleteSflowReceiver(r.Context(), id)
+	h.auditDelete(r, "SflowReceiver", id, before)
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "sFlow receiver deleted."}, false)
+}
+
+// piAttrs converts a physical interface model into an attribute map for audit
+// logging (used when the row has already been loaded before deletion).
+func (h *Handler) piAttrs(p *models.PhysicalInterface) map[string]any {
+	if p == nil {
+		return nil
+	}
+	return map[string]any{"id": p.ID, "switchportid": p.SwitchPortID.Int64, "virtualinterfaceid": p.VirtualInterfaceID.Int64, "status": p.Status.Int64,
+		"speed": p.Speed.Int64, "duplex": p.Duplex.String, "rate_limit": p.RateLimit.Int64, "notes": p.Notes.String, "autoneg": p.Autoneg}
 }

@@ -40,6 +40,8 @@ type App struct {
 	StartTime time.Time
 	// BaseDir is the application root (Laravel's base_path()); storage lives under it.
 	BaseDir string
+	// EnvPath is the .env file the configuration was loaded from (edited by the Settings screen).
+	EnvPath string
 	// RouterCfg renders router configurations (wired by the server
 	// package with the routercfg generator).
 	RouterCfg RouterConfigRenderer
@@ -59,6 +61,9 @@ type Option func(*App) error
 
 // WithLogger sets a logger.
 func WithLogger(l *slog.Logger) Option { return func(a *App) error { a.Log = l; return nil } }
+
+// WithEnvPath records the .env file the configuration came from.
+func WithEnvPath(p string) Option { return func(a *App) error { a.EnvPath = p; return nil } }
 
 // New builds an App from configuration, opening the database and the
 // session store.
@@ -164,6 +169,10 @@ func jsonSafeDecode(s string) ([]byte, error) {
 }
 
 // Mailer returns the mailer.
+// ResetMailer drops the cached mailer so the next Mailer() picks up the
+// current (possibly reloaded) configuration.
+func (a *App) ResetMailer() { delete(a.services, "mailer") }
+
 func (a *App) Mailer() *mail.Mailer {
 	if m, ok := a.services["mailer"].(*mail.Mailer); ok {
 		return m

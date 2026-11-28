@@ -21,6 +21,7 @@ import { CUST_STATUS, PRIVS_SHORT, formatDate } from "@/lib/format";
 import { useSession } from "@/context/session";
 import { UserAddToCustomerDialog, UserCreateDialog } from "@/pages/admin/users";
 import { deleteEntity } from "@/components/app/entity-dialog";
+import { CustomerActions, CustomerLogoBadge } from "@/pages/admin/customer-actions";
 import { t } from "@/i18n";
 
 export function CustomerDetailPage() {
@@ -42,6 +43,7 @@ export function CustomerDetailPage() {
             <Button variant="outline" size="sm" asChild><Link to={`/admin/customers/${id}/billing`}><Receipt />{t("Billing & registration")}</Link></Button>
             <Button variant="outline" size="sm" asChild><Link to={`/admin/customers/${id}/edit`}><Pencil />{t("Edit")}</Link></Button>
             {c.corpwww && <Button variant="outline" size="sm" asChild><a href={c.corpwww} target="_blank" rel="noreferrer"><ExternalLink />{t("Website")}</a></Button>}
+            <CustomerActions custId={id} shortname={c.shortname} />
           </>
         }
       />
@@ -59,6 +61,7 @@ export function CustomerDetailPage() {
         <TabsContent value="overview" className="mt-4 space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <CardSection title={t("Organisation")} icon={<Building2 className="size-4" />}>
+              <div className="mb-3"><CustomerLogoBadge custId={id} name={c.shortname} /></div>
               <DetailList items={[
                 { label: t("Legal name"), value: str(c.registered, "registeredName") },
                 { label: t("Registered number"), value: str(c.registered, "companyNumber") },

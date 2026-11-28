@@ -132,16 +132,23 @@ func (h *Handler) UIContactStore(w http.ResponseWriter, r *http.Request) {
 	c.Position, c.Email, c.Phone, c.Mobile, c.Notes = db.StringOrNull(formValue(in, "position")), db.StringOrNull(formValue(in, "email")), db.StringOrNull(formValue(in, "phone")), db.StringOrNull(formValue(in, "mobile")), db.StringOrNull(formValue(in, "notes"))
 	c.LastUpdatedBy = db.Int64From(us.ID)
 	msg := "Contact updated."
+	before := map[string]any(nil)
+	if id != 0 {
+		before = h.rowAttrs(r.Context(), "contact", id)
+	}
 	if id == 0 {
 		c.Creator = db.NullStringFrom(us.Username.String)
 		if err := h.App.Store.Contacts.CreateContact(r.Context(), c); err != nil {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.auditCreate(r, "contact", "Contact", c.ID)
 		msg = "Contact created."
 	} else if err := h.App.Store.Contacts.UpdateContact(r.Context(), c); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
+	} else {
+		h.auditUpdate(r, "contact", "Contact", c.ID, before)
 	}
 	if _, ok := in["groups"]; ok {
 		if err := h.App.Store.Contacts.SyncContactGroups(r.Context(), c.ID, groupIDs); err != nil {
@@ -164,9 +171,11 @@ func (h *Handler) UIContactDelete(w http.ResponseWriter, r *http.Request) {
 		app.JSONAbort(w, r, http.StatusForbidden, "This action is unauthorized.")
 		return
 	}
+	before := h.rowAttrs(r.Context(), "contact", c.ID)
 	if err := h.App.Store.Contacts.DeleteContact(r.Context(), c.ID); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditDelete(r, "Contact", c.ID, before)
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "Contact deleted."}, false)
 }

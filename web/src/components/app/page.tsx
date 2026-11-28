@@ -209,18 +209,19 @@ export function PageSizeSelect({ value, onChange }: { value: number; onChange: (
   );
 }
 
-export function CardSection({ title, description, actions, children, className, icon: Icon }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; icon?: React.ReactNode }) {
+export function CardSection({ title, description, actions, children, className, icon: Icon }: { title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; icon?: React.ReactNode }) {
+  const header = title !== undefined || description || actions;
   return (
     <Card className={className}>
-      <CardHeader className="pb-3">
+      {header && <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">
-            <CardTitle className="flex items-center gap-2 text-base">{Icon}{title}</CardTitle>
+            {title !== undefined && <CardTitle className="flex items-center gap-2 text-base">{Icon}{title}</CardTitle>}
             {description && <p className="text-sm text-muted-foreground">{description}</p>}
           </div>
           {actions}
         </div>
-      </CardHeader>
+      </CardHeader>}
       <CardContent>{children}</CardContent>
     </Card>
   );

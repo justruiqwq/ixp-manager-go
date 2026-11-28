@@ -419,10 +419,12 @@ func (h *Handler) UIPatchPanelPortUpdate(w http.ResponseWriter, r *http.Request)
 	ppp.LoaCode = loa
 	ppp.Description = db.StringOrNull(support.Clean(in.Description))
 	ppp.ColoBillingRef = db.StringOrNull(in.ColoBillingRef)
+	portBefore := h.rowAttrs(r.Context(), "patch_panel_port", ppp.ID)
 	if err := h.App.Store.PatchPanels.UpdatePort(r.Context(), ppp); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditUpdate(r, "patch_panel_port", "PatchPanelPort", ppp.ID, portBefore)
 	// Duplex pairing.
 	slaves, _ := h.App.Store.PatchPanels.DuplexSlaves(r.Context(), ppp.ID)
 	if in.Duplex && in.PartnerPort != 0 {
@@ -550,10 +552,12 @@ func (h *Handler) UIPatchPanelPortStatus(w http.ResponseWriter, r *http.Request)
 		ppp.State = status
 	}
 	ppp.LastStateChange = now
+	portBefore := h.rowAttrs(r.Context(), "patch_panel_port", ppp.ID)
 	if err := h.App.Store.PatchPanels.UpdatePort(r.Context(), ppp); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditUpdate(r, "patch_panel_port", "PatchPanelPort", ppp.ID, portBefore)
 	msg := map[string]any{"success": true, "state": ppp.State, "state_text": ppp.StateText()}
 	if status == models.PPPCeased {
 		if ppp.SwitchPort != nil {
@@ -588,10 +592,12 @@ func (h *Handler) UIPatchPanelPortNotes(w http.ResponseWriter, r *http.Request) 
 	if in.ColoCircuitRef != "" {
 		ppp.ColoCircuitRef = db.StringOrNull(support.Clean(in.ColoCircuitRef))
 	}
+	portBefore := h.rowAttrs(r.Context(), "patch_panel_port", ppp.ID)
 	if err := h.App.Store.PatchPanels.UpdatePort(r.Context(), ppp); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditUpdate(r, "patch_panel_port", "PatchPanelPort", ppp.ID, portBefore)
 	if in.PIStatus > 0 && ppp.SwitchPort != nil && ppp.SwitchPort.PhysicalInterface != nil {
 		_, _ = h.App.Store.DB().ExecContext(r.Context(), "UPDATE physicalinterface SET status = ? WHERE id = ?", in.PIStatus, ppp.SwitchPort.PhysicalInterface.ID)
 	}
@@ -688,10 +694,12 @@ func (h *Handler) UIPatchPanelPortMove(w http.ResponseWriter, r *http.Request) {
 	dest.DuplexMasterID = db.NullInt64{}
 	dest.PrivateNotes = db.NullStringFrom(fmt.Sprintf("### %s - IXP Manager\n\nMoved from %s/%s by %s on %s.\n\n%s",
 		db.Now().Format("2006-01-02"), srcPanel, srcName, u.Username.String, db.Now().Format("2006-01-02"), old.PrivateNotes.String))
+	portBefore := h.rowAttrs(r.Context(), "patch_panel_port", dest.ID)
 	if err := h.App.Store.PatchPanels.UpdatePort(r.Context(), dest); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditUpdate(r, "patch_panel_port", "PatchPanelPort", dest.ID, portBefore)
 	if slave != nil {
 		_ = h.App.Store.PatchPanels.SetDuplexMaster(r.Context(), slave.ID, dest.ID)
 	}
@@ -734,7 +742,9 @@ func (h *Handler) UIPatchPanelPortSplit(w http.ResponseWriter, r *http.Request) 
 		}
 		ppp.PrivateNotes = db.NullStringFrom(fmt.Sprintf("### %s - %s\n\nThis port had a slave port: %s%d which was split by %s on %s.\n\n%s",
 			db.Now().Format("2006-01-02"), u.Username.String, slavePrefix, slave.Number, u.Username.String, db.Now().Format("2006-01-02"), ppp.PrivateNotes.String))
+		portBefore := h.rowAttrs(r.Context(), "patch_panel_port", ppp.ID)
 		_ = h.App.Store.PatchPanels.UpdatePort(r.Context(), ppp)
+		h.auditUpdate(r, "patch_panel_port", "PatchPanelPort", ppp.ID, portBefore)
 		prefix := ""
 		if ppp.PatchPanel != nil {
 			prefix = ppp.PatchPanel.PortPrefix
@@ -787,7 +797,9 @@ func (h *Handler) removePort(r *http.Request, ppp *models.PatchPanelPort, user s
 		_ = h.App.Store.PatchPanels.DeletePortFile(r.Context(), f.ID)
 		_ = os.Remove(filepath.Join(h.storageDir("ppp"), f.Path()))
 	}
+	portBefore := h.rowAttrs(r.Context(), "patch_panel_port", ppp.ID)
 	_ = h.App.Store.PatchPanels.DeletePort(r.Context(), ppp.ID)
+	h.auditDelete(r, "PatchPanelPort", ppp.ID, portBefore)
 }
 
 // ---------------------------------------------------------------------------
@@ -838,6 +850,7 @@ func (h *Handler) UIPatchPanelPortFileUpload(w http.ResponseWriter, r *http.Requ
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditCreate(r, "patch_panel_port_file", "PatchPanelPortFile", f.ID)
 	h.App.Log.Info(fmt.Sprintf("File [%d|%s] uploaded by %s for the patch panel port [%d|%s]", f.ID, f.Name, u.Username.String, ppp.ID, ppp.Name()))
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "File uploaded.", "id": f.ID, "file": f}, false)
 }
@@ -870,7 +883,9 @@ func (h *Handler) UIPatchPanelPortFileDelete(w http.ResponseWriter, r *http.Requ
 	if _, err := os.Stat(path); err == nil {
 		ok = os.Remove(path) == nil
 		if ok {
+			fileBefore := h.rowAttrs(r.Context(), "patch_panel_port_file", f.ID)
 			_ = h.App.Store.PatchPanels.DeletePortFile(r.Context(), f.ID)
+			h.auditDelete(r, "PatchPanelPortFile", f.ID, fileBefore)
 		}
 	}
 	ppp, _ := h.App.Store.PatchPanels.PortByID(r.Context(), f.PatchPanelPortID.Or(0))
@@ -1336,6 +1351,7 @@ func (h *Handler) UIPatchPanelStore(w http.ResponseWriter, r *http.Request) {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.auditCreate(r, "patch_panel", "PatchPanel", p.ID)
 		if err := h.App.Store.PatchPanels.CreatePanelPorts(r.Context(), p.ID, int(in.NumberOfPorts), p.Chargeable.Or(0)); err != nil {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -1370,10 +1386,12 @@ func (h *Handler) UIPatchPanelStore(w http.ResponseWriter, r *http.Request) {
 		p.Name, p.ColoReference, p.CabinetID, p.CableType, p.ConnectorType = in.Name, in.ColoReference, db.Int64From(in.CabinetID), in.CableType, in.ConnectorType
 		p.InstallationDate, p.PortPrefix, p.Active, p.ColoPPType = instDate, in.PortPrefix, in.Active, in.ColoPPType
 		p.Chargeable, p.LocationNotes, p.UPosition, p.MountedAt = db.Int64OrNull(in.Chargeable), support.Clean(in.LocationNotes), db.Int64OrNull(in.UPosition), db.Int64OrNull(in.MountedAt)
+		panelBefore := h.rowAttrs(r.Context(), "patch_panel", p.ID)
 		if err := h.App.Store.PatchPanels.UpdatePanel(r.Context(), p); err != nil {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.auditUpdate(r, "patch_panel", "PatchPanel", p.ID, panelBefore)
 		if in.NumberOfPorts > 0 {
 			if err := h.App.Store.PatchPanels.CreatePanelPorts(r.Context(), p.ID, int(in.NumberOfPorts), p.Chargeable.Or(0)); err != nil {
 				app.JSONError(w, http.StatusInternalServerError, err.Error())
@@ -1409,7 +1427,9 @@ func (h *Handler) UIPatchPanelStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.Active = in.Active
+	panelBefore := h.rowAttrs(r.Context(), "patch_panel", p.ID)
 	_ = h.App.Store.PatchPanels.UpdatePanel(r.Context(), p)
+	h.auditUpdate(r, "patch_panel", "PatchPanel", p.ID, panelBefore)
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "The patch panel has been marked as " + status}, false)
 }
 

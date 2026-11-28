@@ -3,8 +3,9 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Building2, Users, Network, Router as RouterIcon, Cable, Layers, MapPin, Archive, Cpu,
   KeyRound, Activity, LogOut, ChevronRight, LayoutDashboard, PanelsTopLeft, Moon, Sun,
-  Contact, Globe, BookOpen, UserCircle2, ChevronsUpDown, ArrowLeftRight, FolderOpen, FileText, Languages,
+  Contact, Globe, BookOpen, UserCircle2, ChevronsUpDown, ArrowLeftRight, FolderOpen, FileText, Languages, Server, Terminal, History, ScrollText, Settings2, ShieldCheck, GitCompareArrows,
 } from "lucide-react";
+import { GlobalSearch } from "@/pages/search";
 import { toast } from "sonner";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu,
@@ -24,7 +25,7 @@ interface NavItem {
   label: string;
   icon?: React.ComponentType<{ className?: string }>;
   end?: boolean;
-  children?: { to: string; label: string }[];
+  children?: { to: string; label: string; admin?: boolean }[];
   admin?: boolean;
   disabled?: (cfg: NavConfig) => boolean;
   hidden?: boolean;
@@ -72,10 +73,35 @@ const NAV: NavItem[] = [
       { to: "/admin/docstorec", label: t("Per member") },
     ] },
   { to: "/admin/contacts", label: t("Contacts"), icon: Contact, admin: true },
-  { to: "/admin/irrdb", label: t("IRRDB"), icon: BookOpen, admin: true },
+  { to: "/admin/cust-kit", label: t("Colocated equipment"), icon: Server, admin: true, disabled: (c) => c.disabled["cust-kit"] },
+  { to: "/admin/console-servers", label: t("Console servers"), icon: Terminal, admin: true, disabled: (c) => c.disabled["console-server-connection"],
+    children: [
+      { to: "/admin/console-servers", label: t("Servers") },
+      { to: "/admin/console-server-connections", label: t("Console server connections") },
+    ],
+  },
+  { to: "/admin/irrdb", label: t("IRRDB"), icon: BookOpen, admin: true,
+    children: [
+      { to: "/admin/irrdb", label: t("Summary") },
+      { to: "/admin/irrdb-configs", label: t("IRRDB sources") },
+    ],
+  },
+  { to: "/admin/login-history", label: t("Login History"), icon: History, admin: true },
+  { to: "/admin/logs", label: t("Logs"), icon: ScrollText, admin: true, disabled: (c) => c.disabled["logs"] },
+  { to: "/admin/settings", label: t("Settings"), icon: Settings2, admin: true, disabled: (c) => c.disabled["settings"] },
+  { to: "/admin/validation", label: t("Validation"), icon: ShieldCheck, admin: true },
+  { to: "/admin/utils/ixf-compare", label: t("IX-F Compare"), icon: GitCompareArrows, admin: true },
   { to: "/docstore", label: t("Documents"), icon: FileText, admin: true, hidden: true, disabled: (c) => c.disabled["docstore"] },
   { to: "/docstorec", label: t("Member documents"), icon: FileText, disabled: (c) => c.disabled["docstore_customer"] },
-  { to: "/statistics", label: t("Statistics"), icon: Activity, disabled: (c) => c.disabled["statistics"] },
+  { to: "/statistics", label: t("Statistics"), icon: Activity, disabled: (c) => c.disabled["statistics"],
+    children: [
+      { to: "/statistics", label: t("Overall") },
+      { to: "/statistics/members", label: t("Member Statistics") },
+      { to: "/statistics/p2p-table", label: t("P2P Table") },
+      { to: "/admin/statistics/league-table", label: t("League Table"), admin: true },
+      { to: "/admin/statistics/utilisation", label: t("Utilisation"), admin: true },
+    ],
+  },
   { to: "/peering-manager", label: t("Peering Manager"), icon: ArrowLeftRight, disabled: (c) => c.disabled["peering-manager"] },
   { to: "/looking-glass", label: t("Looking Glass"), icon: Globe, disabled: (c) => c.disabled["lg"] },
   { to: "/profile", label: t("My Account"), icon: UserCircle2, end: true },
@@ -115,6 +141,7 @@ export function AppShell({ navConfig }: { navConfig: NavConfig }) {
             </BreadcrumbList>
           </Breadcrumb>
           <div className="ml-auto flex items-center gap-2">
+            <GlobalSearch />
             <ThemeToggle />
             <UserMenu user={user} onLogout={logout} onSwitch={switchCustomer} />
           </div>
@@ -179,7 +206,7 @@ function AppSidebar({ items }: { items: NavItem[] }) {
                     </SidebarMenuButton>
                     {active && (
                       <SidebarMenuSub>
-                        {item.children.map((c) => (
+                        {item.children.filter((c) => !c.admin || isSuper).map((c) => (
                           <SidebarMenuSubItem key={c.to}>
                             <SidebarMenuSubButton asChild isActive={location.pathname + location.search === c.to}>
                               <NavLink to={c.to}>{c.label}</NavLink>

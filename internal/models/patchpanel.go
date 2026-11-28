@@ -2,6 +2,7 @@ package models
 
 import (
 	"fmt"
+	"strings"
 
 	"ixpm/internal/db"
 )
@@ -238,4 +239,27 @@ func shardedPath(prefix, name string) string {
 		return prefix + "/" + name
 	}
 	return fmt.Sprintf("%s/%s/%s/%s", prefix, string(name[0]), string(name[1]), name)
+}
+
+// LocationDescription mirrors PatchPanel::locationDescription(): where in the
+// rack the panel is mounted.
+func (p *PatchPanel) LocationDescription() string {
+	if !p.UPosition.Valid || p.UPosition.Int64 == 0 {
+		return ""
+	}
+	loc := fmt.Sprintf("Located at U%d", p.UPosition.Int64)
+	if p.Cabinet != nil && p.Cabinet.UCountsFrom.Valid {
+		switch p.Cabinet.UCountsFrom.Int64 {
+		case UCountsFromTop:
+			loc += " (counting from the top)"
+		case UCountsFromBottom:
+			loc += " (counting from the bottom)"
+		}
+	}
+	if p.MountedAt.Valid {
+		if m, ok := MountedAtOptions[int(p.MountedAt.Int64)]; ok {
+			loc += " at the " + strings.ToLower(m) + " of the cabinet"
+		}
+	}
+	return loc + "."
 }

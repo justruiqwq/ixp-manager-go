@@ -155,6 +155,7 @@ IXP_IRRDB_DEFAULT_MAXPREFIXES=250
 /opt/ixpmanager/
 ├── .env
 ├── bin/ixpm
+├── public/logos/            ← 客户徽标上传目录，必须可写（设置页会写 .env，.env 也需可写）
 └── storage/                 ← 必须可写（运行用户）
     ├── framework/sessions/  会话文件
     ├── docstore/            公共/成员文档
@@ -164,10 +165,11 @@ IXP_IRRDB_DEFAULT_MAXPREFIXES=250
 
 ```bash
 useradd --system --home /opt/ixpmanager --shell /usr/sbin/nologin ixpm
-mkdir -p /opt/ixpmanager/storage/framework/sessions
-chown -R ixpm:ixpm /opt/ixpmanager/storage
-chmod 750 /opt/ixpmanager/storage
-```
+mkdir -p /opt/ixpmmanager/storage/framework/sessions /opt/ixpmmanager/public/logos
+chown -R ixpm:ixpm /opt/ixpmmanager/storage /opt/ixpmmanager/public/logos
+chmod 750 /opt/ixpmmanager/storage /opt/ixpmmanager/public/logos
+# MAIL_MAILER=log for test environments (mail is only logged, not sent)
+
 
 ## 7. 运行
 
@@ -199,7 +201,7 @@ Restart=always
 RestartSec=3
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/opt/ixpmanager/storage
+ReadWritePaths=/opt/ixpmmanager/storage /opt/ixpmmanager/public/logos /opt/ixpmmanager/.env
 PrivateTmp=true
 
 [Install]

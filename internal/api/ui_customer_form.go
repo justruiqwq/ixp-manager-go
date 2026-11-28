@@ -316,11 +316,15 @@ func (h *Handler) UICustomerStore(w http.ResponseWriter, r *http.Request) {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.auditCreate(r, "company_billing_detail", "CompanyBillingDetail", bd.ID)
+		h.auditCreate(r, "company_registration_detail", "CompanyRegisteredDetail", rd.ID)
+		h.auditCreate(r, "cust", "Customer", c.ID)
 		h.App.Log.Info(fmt.Sprintf("Customer [%d|%s] created by %s", c.ID, c.Shortname.String, u.Username.String))
 		app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "Customer created.", "id": c.ID, "redirect": "/admin/customers/" + strconv.FormatInt(c.ID, 10) + "/billing"}, false)
 		return
 	}
 	old := *cust
+	before := h.rowAttrs(r.Context(), "cust", cust.ID)
 	_ = applyCustomerForm(&in, cust, u.ID, resellerMode)
 	// Preserve fields the form does not manage.
 	cust.ID, cust.Creator, cust.CreatedAt, cust.UpdatedAt = old.ID, old.Creator, old.CreatedAt, old.UpdatedAt
@@ -329,6 +333,7 @@ func (h *Handler) UICustomerStore(w http.ResponseWriter, r *http.Request) {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditUpdate(r, "cust", "Customer", cust.ID, before)
 	// Keep the registered name in sync with the customer name (upstream observer).
 	_, _ = h.App.Store.DB().ExecContext(r.Context(), "UPDATE company_registration_detail SET registeredName = ?, updated_at = ? WHERE id = ? AND (registeredName IS NULL OR registeredName = '')",
 		cust.Name, db.Now(), cust.CompanyRegisteredDetailID)

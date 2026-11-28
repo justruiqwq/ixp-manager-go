@@ -3,7 +3,10 @@
 package mail
 
 import (
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"net/smtp"
@@ -40,7 +43,16 @@ type Message struct {
 	IsHTML  bool
 	// FromOverride uses a custom sender (Mail\Raw).
 	FromOverride string
-	fromEmail    string
+	// Attachments are embedded as base64 parts (LoA PDFs, port files).
+	Attachments []Attachment
+	fromEmail   string
+}
+
+// Attachment is a file attached to a Message.
+type Attachment struct {
+	Name string
+	Data []byte
+	MIME string
 }
 
 // Send delivers a message.
@@ -71,12 +83,35 @@ func (m *Mailer) Send(msg Message) error {
 	fmt.Fprintf(&sb, "Subject: %s\r\n", msg.Subject)
 	fmt.Fprintf(&sb, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))
 	fmt.Fprintf(&sb, "MIME-Version: 1.0\r\n")
+	ct := "text/plain"
 	if msg.IsHTML {
-		fmt.Fprintf(&sb, "Content-Type: text/html; charset=UTF-8\r\n")
-	} else {
-		fmt.Fprintf(&sb, "Content-Type: text/plain; charset=UTF-8\r\n")
+		ct = "text/html"
 	}
-	fmt.Fprintf(&sb, "\r\n%s\r\n", msg.Body)
+	if len(msg.Attachments) == 0 {
+		fmt.Fprintf(&sb, "Content-Type: %s; charset=UTF-8\r\n", ct)
+		fmt.Fprintf(&sb, "\r\n%s\r\n", msg.Body)
+	} else {
+		boundary := "ixpm-" + hex.EncodeToString(randomBytes(16))
+		fmt.Fprintf(&sb, "Content-Type: multipart/mixed; boundary=\"%s\"\r\n\r\n--%s\r\nContent-Type: %s; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n%s\r\n", boundary, boundary, ct, msg.Body)
+		for _, a := range msg.Attachments {
+			mime := a.MIME
+			if mime == "" {
+				mime = "application/octet-stream"
+			}
+			fmt.Fprintf(&sb, "--%s\r\nContent-Type: %s; name=\"%s\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"%s\"\r\n\r\n", boundary, mime, a.Name, a.Name)
+			enc := base64.StdEncoding.EncodeToString(a.Data)
+			for i := 0; i < len(enc); i += 76 {
+				end := i + 76
+				if end > len(enc) {
+					end = len(enc)
+				}
+				sb.WriteString(enc[i:end])
+				sb.WriteString("\r\n")
+			}
+			sb.WriteString("\r\n")
+		}
+		fmt.Fprintf(&sb, "--%s--\r\n", boundary)
+	}
 	recipients := append(append([]string{}, msg.To...), msg.CC...)
 	recipients = append(recipients, msg.BCC...)
 	tlsEnabled := strings.EqualFold(m.cfg.Encryption, "tls") || strings.EqualFold(m.cfg.Encryption, "ssl")
@@ -158,6 +193,12 @@ func (m *Mailer) sendSSL(addr string, auth smtp.Auth, from string, to []string, 
 }
 
 // Subject prefixes a subject with the site name (Laravel mailables).
+func randomBytes(n int) []byte {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	return b
+}
+
 func (m *Mailer) Subject(s string) string { return m.SiteName + " - " + s }
 
 // SendSMTPTest sends utils:smtp-mail-test.

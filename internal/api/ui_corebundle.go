@@ -235,6 +235,7 @@ func (h *Handler) buildCoreLink(r *http.Request, cb *models.CoreBundle, detail c
 		if err := h.App.Store.Interfaces.CreatePhysicalInterface(ctx, pi); err != nil {
 			return err
 		}
+		h.auditCreate(r, "physicalinterface", "PhysicalInterface", pi.ID)
 		res, err := h.App.Store.DB().ExecContext(ctx, "INSERT INTO coreinterfaces (physical_interface_id, created_at, updated_at) VALUES (?,?,?)", pi.ID, db.Now(), db.Now())
 		if err != nil {
 			return err
@@ -245,6 +246,11 @@ func (h *Handler) buildCoreLink(r *http.Request, cb *models.CoreBundle, detail c
 	cl.CoreInterfaceSideAID, cl.CoreInterfaceSideBID = ciIDs["a"], ciIDs["b"]
 	_, err := h.App.Store.DB().ExecContext(ctx, `INSERT INTO corelinks (core_interface_sidea_id, core_interface_sideb_id, core_bundle_id, bfd, ipv4_subnet, enabled, created_at, updated_at)
 		VALUES (?,?,?,?,?,?,?,?)`, cl.CoreInterfaceSideAID, cl.CoreInterfaceSideBID, cl.CoreBundleID, cl.BFD, cl.IPv4Subnet, cl.Enabled, db.Now(), db.Now())
+	if err == nil {
+		var clID int64
+		_ = h.App.Store.DB().GetContext(ctx, &clID, "SELECT MAX(id) FROM corelinks")
+		h.auditCreate(r, "corelinks", "CoreLink", clID)
+	}
 	return err
 }
 
@@ -285,16 +291,19 @@ func (h *Handler) UICoreBundleWizard(w http.ResponseWriter, r *http.Request) {
 		}
 		cid, _ := res.LastInsertId()
 		cb.ID = cid
+		h.auditCreate(r, "corebundles", "CoreBundle", cb.ID)
 	} else {
 		cb = &models.CoreBundle{}
 		if err := h.App.Store.DB().GetContext(r.Context(), cb, "SELECT * FROM corebundles WHERE id = ?", id); err != nil {
 			app.JSONNotFound(w, r)
 			return
 		}
+		cbBefore := h.rowAttrs(r.Context(), "corebundles", id)
 		cb.Description, cb.GraphTitle, cb.BFD, cb.STP, cb.Enabled = formValue(in, "description"), formValue(in, "graph_title"), formBool(in, "bfd"), formBool(in, "stp"), formBool(in, "enabled")
 		cb.IPv4Subnet, cb.IPv6Subnet, cb.Cost, cb.Preference, cb.Type = db.StringOrNull(formValue(in, "ipv4_subnet")), db.StringOrNull(formValue(in, "ipv6_subnet")), db.Int64OrNull(app.Atoi64(formValue(in, "cost"))), db.Int64OrNull(app.Atoi64(formValue(in, "preference"))), typ
 		_, _ = h.App.Store.DB().ExecContext(r.Context(), `UPDATE corebundles SET description=?, graph_title=?, bfd=?, ipv4_subnet=?, ipv6_subnet=?, stp=?, cost=?, preference=?, enabled=?, updated_at=? WHERE id=?`,
 			cb.Description, cb.GraphTitle, cb.BFD, cb.IPv4Subnet, cb.IPv6Subnet, cb.STP, cb.Cost, cb.Preference, cb.Enabled, db.Now(), cb.ID)
+		h.auditUpdate(r, "corebundles", "CoreBundle", cb.ID, cbBefore)
 	}
 	// Virtual interfaces (sides a / b) for a new bundle.
 	viA, viB := int64(0), int64(0)
@@ -312,6 +321,7 @@ func (h *Handler) UICoreBundleWizard(w http.ResponseWriter, r *http.Request) {
 				app.JSONError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
+			h.auditCreate(r, "virtualinterface", "VirtualInterface", vi.ID)
 			if side == "a" {
 				viA = vi.ID
 			} else {
@@ -371,13 +381,17 @@ func (h *Handler) UICoreBundleDelete(w http.ResponseWriter, r *http.Request) {
 	if err := h.App.Store.DB().SelectContext(ctx, &links, "SELECT * FROM corelinks WHERE core_bundle_id = ?", id); err != nil {
 		h.App.Log.Warn("corebundle delete: link lookup failed", "err", err.Error())
 	}
+	cbBefore := h.rowAttrs(ctx, "corebundles", id)
 	for i := range links {
 		h.deleteCoreLink(r, &links[i])
 	}
 	for _, vi := range vis {
+		viBefore := h.rowAttrs(ctx, "virtualinterface", vi)
 		_ = h.App.Store.Interfaces.DeleteVirtualInterface(ctx, vi)
+		h.auditDelete(r, "VirtualInterface", vi, viBefore)
 	}
 	_, _ = h.App.Store.DB().ExecContext(ctx, "DELETE FROM corebundles WHERE id = ?", id)
+	h.auditDelete(r, "CoreBundle", id, cbBefore)
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "Core bundle deleted."}, false)
 }
 
@@ -385,7 +399,9 @@ func (h *Handler) UICoreBundleDelete(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) deleteCoreLink(r *http.Request, cl *models.CoreLink) {
 	ctx := r.Context()
 	// Upstream deletes the link row first (it references the core interfaces).
+	clBefore := h.rowAttrs(ctx, "corelinks", cl.ID)
 	_, _ = h.App.Store.DB().ExecContext(ctx, "DELETE FROM corelinks WHERE id = ?", cl.ID)
+	h.auditDelete(r, "CoreLink", cl.ID, clBefore)
 	for _, ciID := range []int64{cl.CoreInterfaceSideAID, cl.CoreInterfaceSideBID} {
 		if ciID == 0 {
 			continue
@@ -397,7 +413,9 @@ func (h *Handler) deleteCoreLink(r *http.Request, cl *models.CoreLink) {
 		}
 		if piID != nil {
 			_, _ = h.App.Store.DB().ExecContext(ctx, "UPDATE switchport SET type = ? WHERE id IN (SELECT switchportid FROM physicalinterface WHERE id = ? AND switchportid IS NOT NULL)", models.SwitchPortTypeUnset, *piID)
+			piBefore := h.rowAttrs(ctx, "physicalinterface", *piID)
 			_, _ = h.App.Store.DB().ExecContext(ctx, "DELETE FROM physicalinterface WHERE id = ?", *piID)
+			h.auditDelete(r, "PhysicalInterface", *piID, piBefore)
 		}
 		if _, err := h.App.Store.DB().ExecContext(ctx, "DELETE FROM coreinterfaces WHERE id = ?", ciID); err != nil {
 			h.App.Log.Warn("corelink delete: core interface delete failed", "ci", ciID, "err", err.Error())

@@ -452,6 +452,7 @@ func (h *Handler) UIDocstoreFileStore(w http.ResponseWriter, r *http.Request) {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditCreate(r, "docstore_file", "DocstoreFile", df.ID)
 	h.App.Log.Info(fmt.Sprintf("DocStore: file [%d|%s] uploaded by %s", df.ID, df.Name, u.Username.String))
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "file": df, "dir": df.DocstoreDirectoryID}, false)
 }
@@ -489,10 +490,12 @@ func (h *Handler) UIDocstoreFileUpdate(w http.ResponseWriter, r *http.Request) {
 		_ = h.App.Store.Docstore.PurgeLogs(r.Context(), df.ID)
 	}
 	df.Name, df.Description, df.MinPrivs, df.DocstoreDirectoryID = in.Name, db.StringOrNull(in.Description), in.MinPrivs, db.Int64OrNull(in.DocstoreDirectoryID)
+	fileBefore := h.rowAttrs(r.Context(), "docstore_file", df.ID)
 	if err := h.App.Store.Docstore.UpdateFile(r.Context(), df); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditUpdate(r, "docstore_file", "DocstoreFile", df.ID, fileBefore)
 	h.App.Log.Info(fmt.Sprintf("DocStore: file [%d|%s] edited by %s", df.ID, df.Name, u.Username.String))
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "file": df, "dir": df.DocstoreDirectoryID}, false)
 }
@@ -506,7 +509,9 @@ func (h *Handler) UIDocstoreFileDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = os.Remove(filepath.Join(h.storageDir("docstore"), df.Path))
+	fileBefore := h.rowAttrs(r.Context(), "docstore_file", df.ID)
 	_ = h.App.Store.Docstore.DeleteFile(r.Context(), df.ID)
+	h.auditDelete(r, "DocstoreFile", df.ID, fileBefore)
 	h.App.Log.Info(fmt.Sprintf("DocStore: file [%d|%s] deleted by %s", df.ID, df.Name, u.Username.String))
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "dir": df.DocstoreDirectoryID}, false)
 }
@@ -970,6 +975,7 @@ func (h *Handler) UIDocstorecFileStore(w http.ResponseWriter, r *http.Request) {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditCreate(r, "docstore_customer_file", "DocstoreCustomerFile", df.ID)
 	h.App.Log.Info(fmt.Sprintf("DocStore: file [%d|%s] for the customer [%d] uploaded by %s", df.ID, df.Name, cust.ID, u.Username.String))
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "file": df, "dir": df.DocstoreCustomerDirectoryID}, false)
 }
@@ -998,10 +1004,12 @@ func (h *Handler) UIDocstorecFileUpdate(w http.ResponseWriter, r *http.Request) 
 		_ = os.Remove(filepath.Join(h.storageDir("docstorec"), old))
 	}
 	df.Name, df.Description, df.MinPrivs, df.DocstoreCustomerDirectoryID = in.Name, db.StringOrNull(in.Description), in.MinPrivs, db.Int64OrNull(in.DocstoreCustomerDirectoryID)
+	fileBefore := h.rowAttrs(r.Context(), "docstore_customer_file", df.ID)
 	if err := h.App.Store.Docstore.UpdateCustomerFile(r.Context(), df); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditUpdate(r, "docstore_customer_file", "DocstoreCustomerFile", df.ID, fileBefore)
 	h.App.Log.Info(fmt.Sprintf("DocStore: customer file [%d|%s] edited by %s", df.ID, df.Name, u.Username.String))
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "file": df, "dir": df.DocstoreCustomerDirectoryID}, false)
 }
@@ -1015,7 +1023,9 @@ func (h *Handler) UIDocstorecFileDelete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	_ = os.Remove(filepath.Join(h.storageDir("docstorec"), df.Path))
+	fileBefore := h.rowAttrs(r.Context(), "docstore_customer_file", df.ID)
 	_ = h.App.Store.Docstore.DeleteCustomerFile(r.Context(), df.ID)
+	h.auditDelete(r, "DocstoreCustomerFile", df.ID, fileBefore)
 	h.App.Log.Info(fmt.Sprintf("DocStore: customer file [%d|%s] deleted by %s", df.ID, df.Name, u.Username.String))
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "cust": df.CustID, "dir": df.DocstoreCustomerDirectoryID}, false)
 }

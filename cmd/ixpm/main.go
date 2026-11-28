@@ -42,7 +42,7 @@ func main() {
 			if err != nil {
 				return err
 			}
-			a, err := app.New(cfg, env, dir)
+			a, err := app.New(cfg, env, dir, app.WithEnvPath(envFile))
 			if err != nil {
 				return err
 			}

@@ -261,15 +261,22 @@ func (h *Handler) UIRouterStore(w http.ResponseWriter, r *http.Request) {
 	rt.RFC1997Passthru = formBool(in, "rfc1997_passthru")
 	rt.Template = template
 	msg := "Router updated."
+	before := map[string]any(nil)
+	if id != 0 {
+		before = h.rowAttrs(r.Context(), "router", id)
+	}
 	if id == 0 {
 		msg = "Router created."
 		if err := h.App.Store.Routing.CreateRouter(r.Context(), rt); err != nil {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.auditCreate(r, "router", "Router", rt.ID)
 	} else if err := h.App.Store.Routing.UpdateRouter(r.Context(), rt); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
+	} else {
+		h.auditUpdate(r, "router", "Router", rt.ID, before)
 	}
 	warn := ""
 	if rt.Type == models.RouterTypeRouteServer && rt.ASN.Int64 > 65535 {
@@ -288,11 +295,13 @@ func (h *Handler) UIRouterDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Route server filters reference the router; remove them first (upstream cascades).
+	before := h.rowAttrs(r.Context(), "router", id)
 	_, _ = h.App.DB.ExecContext(r.Context(), "DELETE FROM route_server_filters WHERE peer_id = ?", id)
 	if err := h.App.Store.Routing.DeleteRouter(r.Context(), id); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditDelete(r, "Router", id, before)
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "Router deleted."}, false)
 }
 
@@ -411,15 +420,22 @@ func (h *Handler) UISwitchStore(w http.ResponseWriter, r *http.Request) {
 	s.Active = db.NullBool{Bool: formBool(in, "active"), Valid: true}
 	s.Poll = formBool(in, "poll")
 	msg := "Switch updated."
+	before := map[string]any(nil)
+	if id != 0 {
+		before = h.rowAttrs(r.Context(), "switch", id)
+	}
 	if id == 0 {
 		msg = "Switch created."
 		if err := h.App.Store.Infra.CreateSwitch(r.Context(), s); err != nil {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		h.auditCreate(r, "switch", "Switcher", s.ID)
 	} else if err := h.App.Store.Switches.UpdateSwitch(r.Context(), s); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
+	} else {
+		h.auditUpdate(r, "switch", "Switcher", s.ID, before)
 	}
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": msg, "id": s.ID}, false)
 }
@@ -431,6 +447,7 @@ func (h *Handler) UISwitchDelete(w http.ResponseWriter, r *http.Request) {
 		app.JSONNotFound(w, r)
 		return
 	}
+	before := h.rowAttrs(r.Context(), "switch", id)
 	var used int
 	_ = h.App.DB.GetContext(r.Context(), &used, "SELECT COUNT(*) FROM switchport sp WHERE sp.switchid = ? AND sp.id IN (SELECT switchportid FROM physicalinterface)", id)
 	if used > 0 {
@@ -445,6 +462,7 @@ func (h *Handler) UISwitchDelete(w http.ResponseWriter, r *http.Request) {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditDelete(r, "Switcher", id, before)
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "Switch deleted."}, false)
 }
 
@@ -468,6 +486,10 @@ type entitySpec struct {
 	defaults map[string]any
 	// rowCheck is an extra whole-row validation (e.g. VLAN duplicate check).
 	rowCheck func(h *Handler, r *http.Request, in map[string]any, id int64) string
+	// rowCheckField is the field the rowCheck message is attached to (default "number").
+	rowCheckField string
+	// preDelete runs before the DELETE; a non-empty return value aborts with that message.
+	preDelete func(h *Handler, r *http.Request, id int64) string
 }
 
 var entitySpecs = map[string]entitySpec{
@@ -500,7 +522,7 @@ var entitySpecs = map[string]entitySpec{
 			return "VLAN with this name / number already exists in this infrastructure."
 		}
 		return ""
-	}},
+	}, "", nil},
 	"locations": {"location", "Facility", []entityField{
 		{"name", "string", true, 255, false, nil},
 		{"shortname", "string", true, 255, false, func(h *Handler, r *http.Request, v string, id int64, _ map[string]any) string {
@@ -526,7 +548,7 @@ var entitySpecs = map[string]entitySpec{
 		{"officeemail", "string", false, 255, false, func(_ *Handler, _ *http.Request, v string, _ int64, _ map[string]any) string { return emailMsg(v) }},
 		{"pdb_facility_id", "int", false, 0, false, nil},
 		{"notes", "text", false, 0, false, nil},
-	}, nil, nil},
+	}, nil, nil, "", nil},
 	"cabinets": {"cabinet", "Rack", []entityField{
 		{"name", "string", true, 255, false, nil},
 		{"locationid", "int", true, 0, false, func(h *Handler, r *http.Request, v string, _ int64, _ map[string]any) string {
@@ -545,13 +567,13 @@ var entitySpecs = map[string]entitySpec{
 			}
 			return ""
 		}},
-	}, map[string]any{"u_counts_from": models.UCountsFromTop}, nil},
+	}, map[string]any{"u_counts_from": models.UCountsFromTop}, nil, "", nil},
 	"vendors": {"vendor", "Vendor", []entityField{
 		{"name", "string", true, 255, false, nil},
 		{"shortname", "string", true, 255, false, nil},
 		{"nagios_name", "string", false, 255, false, nil},
 		{"bundle_name", "string", false, 255, false, nil},
-	}, nil, nil},
+	}, nil, nil, "", nil},
 	"infrastructures": {"infrastructure", "Infrastructure", []entityField{
 		{"name", "string", true, 255, false, func(h *Handler, r *http.Request, v string, id int64, _ map[string]any) string {
 			if !h.isUnique(r, "infrastructure", "name", v, id) {
@@ -571,7 +593,7 @@ var entitySpecs = map[string]entitySpec{
 		{"ixf_ix_id", "int", false, 0, false, nil},
 		{"exclude_from_ixf_export", "bool", false, 0, false, nil},
 		{"notes", "text", false, 0, false, nil},
-	}, nil, nil},
+	}, nil, nil, "", nil},
 	"contact-groups": {"contact_group", "Contact group", []entityField{
 		{"name", "string", true, 20, false, func(h *Handler, r *http.Request, v string, id int64, _ map[string]any) string {
 			if !h.isUnique(r, "contact_group", "name", v, id) {
@@ -593,7 +615,7 @@ var entitySpecs = map[string]entitySpec{
 			return ""
 		}},
 		{"active", "bool", false, 0, false, nil},
-	}, map[string]any{"active": 1, "limited_to": 0, "type": "ROLE"}, nil},
+	}, map[string]any{"active": 1, "limited_to": 0, "type": "ROLE"}, nil, "", nil},
 	"customer-tags": {"cust_tag", "Customer tag", []entityField{
 		{"tag", "string", true, 255, false, func(h *Handler, r *http.Request, v string, id int64, _ map[string]any) string {
 			if !h.isUnique(r, "cust_tag", "tag", v, id) {
@@ -604,7 +626,7 @@ var entitySpecs = map[string]entitySpec{
 		{"display_as", "string", true, 255, false, nil},
 		{"description", "text", false, 0, false, nil},
 		{"internal_only", "bool", false, 0, false, nil},
-	}, nil, nil},
+	}, nil, nil, "", nil},
 	"network-info": {"networkinfo", "Network info", []entityField{
 		{"vlanid", "int", true, 0, false, func(h *Handler, r *http.Request, v string, _ int64, _ map[string]any) string {
 			if !h.existsRow(r, "vlan", app.Atoi64(v)) {
@@ -637,12 +659,123 @@ var entitySpecs = map[string]entitySpec{
 		{"rs1address", "string", false, 40, false, nil},
 		{"rs2address", "string", false, 40, false, nil},
 		{"dnsfile", "string", false, 255, false, nil},
-	}, nil, nil},
+	}, nil, nil, "", nil},
 	"irrdb-configs": {"irrdbconfig", "IRRDB source", []entityField{
 		{"host", "string", true, 255, false, nil},
 		{"source", "string", true, 255, false, nil},
 		{"notes", "text", false, 0, false, nil},
-	}, nil, nil},
+	}, nil, nil, "", nil},
+	// Console servers (upstream ConsoleServerController::checkForm()).
+	"console-servers": {"console_server", "Console server", []entityField{
+		{"name", "string", true, 255, false, func(h *Handler, r *http.Request, v string, id int64, _ map[string]any) string {
+			if !h.isUnique(r, "console_server", "name", v, id) {
+				return "The name has already been taken."
+			}
+			return ""
+		}},
+		{"vendor_id", "int", true, 0, false, func(h *Handler, r *http.Request, v string, _ int64, _ map[string]any) string {
+			if !h.existsRow(r, "vendor", app.Atoi64(v)) {
+				return "The selected vendor id is invalid."
+			}
+			return ""
+		}},
+		{"cabinet_id", "int", true, 0, false, func(h *Handler, r *http.Request, v string, _ int64, _ map[string]any) string {
+			if !h.existsRow(r, "cabinet", app.Atoi64(v)) {
+				return "The selected cabinet id is invalid."
+			}
+			return ""
+		}},
+		{"model", "string", false, 255, false, nil},
+		{"serialNumber", "string", false, 255, false, nil},
+		{"notes", "text", false, 0, false, nil},
+		{"hostname", "string", true, 255, false, func(_ *Handler, _ *http.Request, v string, _ int64, _ map[string]any) string {
+			if !isHostname(v) {
+				return "The hostname must be a valid host name."
+			}
+			return ""
+		}},
+		{"active", "bool", false, 0, false, nil},
+	}, map[string]any{"active": 1}, nil, "", func(h *Handler, r *http.Request, id int64) string {
+		// upstream preDelete(): drop the server's connections first.
+		_, _ = h.App.DB.ExecContext(r.Context(), "DELETE FROM consoleserverconnection WHERE console_server_id = ?", id)
+		return ""
+	}},
+	// Console server connections (upstream ConsoleServerConnectionController).
+	"console-server-connections": {"consoleserverconnection", "Console server connection", []entityField{
+		{"description", "string", true, 255, false, nil},
+		{"custid", "int", true, 0, false, func(h *Handler, r *http.Request, v string, _ int64, _ map[string]any) string {
+			if !h.existsRow(r, "cust", app.Atoi64(v)) {
+				return "The selected custid is invalid."
+			}
+			return ""
+		}},
+		{"console_server_id", "int", true, 0, false, func(h *Handler, r *http.Request, v string, _ int64, _ map[string]any) string {
+			if !h.existsRow(r, "console_server", app.Atoi64(v)) {
+				return "The selected console server id is invalid."
+			}
+			return ""
+		}},
+		{"port", "string", true, 255, false, nil},
+		{"speed", "int", false, 0, false, nil},
+		{"parity", "int", false, 0, false, constCheck(map[string]int{"1": 1, "2": 2, "3": 3}, "The selected parity is invalid.")},
+		{"stopbits", "int", false, 0, false, constCheck(map[string]int{"1": 1, "2": 2}, "The selected stopbits is invalid.")},
+		{"flowcontrol", "int", false, 0, false, constCheck(map[string]int{"1": 1, "2": 2, "3": 3}, "The selected flowcontrol is invalid.")},
+		{"notes", "text", false, 0, false, nil},
+		{"autobaud", "bool", false, 0, false, nil},
+	}, nil, func(h *Handler, r *http.Request, in map[string]any, id int64) string {
+		var n int
+		_ = h.App.DB.GetContext(r.Context(), &n, "SELECT COUNT(*) FROM consoleserverconnection WHERE console_server_id = ? AND port = ? AND id != ?", app.Atoi64(formValue(in, "console_server_id")), formValue(in, "port"), id)
+		if n > 0 {
+			return "This port is already used by this console server."
+		}
+		return ""
+	}, "port", nil},
+	// Colocated customer equipment (upstream CustKitController::checkForm()).
+	"cust-kit": {"custkit", "Colocated equipment", []entityField{
+		{"name", "string", true, 255, false, nil},
+		{"custid", "int", true, 0, false, func(h *Handler, r *http.Request, v string, _ int64, _ map[string]any) string {
+			if !h.existsRow(r, "cust", app.Atoi64(v)) {
+				return "The selected custid is invalid."
+			}
+			return ""
+		}},
+		{"cabinetid", "int", true, 0, false, func(h *Handler, r *http.Request, v string, _ int64, _ map[string]any) string {
+			if !h.existsRow(r, "cabinet", app.Atoi64(v)) {
+				return "The selected cabinetid is invalid."
+			}
+			return ""
+		}},
+		{"descr", "string", false, 255, false, nil},
+	}, nil, nil, "", nil},
+}
+
+// constCheck builds a field check accepting only the given integer values.
+func constCheck(allowed map[string]int, msg string) func(*Handler, *http.Request, string, int64, map[string]any) string {
+	return func(_ *Handler, _ *http.Request, v string, _ int64, _ map[string]any) string {
+		if _, ok := allowed[v]; !ok {
+			return msg
+		}
+		return ""
+	}
+}
+
+// isHostname mirrors IXP\Rules\IdnValidate (FILTER_VALIDATE_DOMAIN on the IDN-ASCII form).
+func isHostname(v string) bool {
+	v = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(v)), ".")
+	if v == "" || len(v) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(v, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, c := range label {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func phoneMsg(v string) string {
@@ -731,7 +864,11 @@ func (h *Handler) UIEntityStore(w http.ResponseWriter, r *http.Request) {
 	}
 	if spec.rowCheck != nil {
 		if m := spec.rowCheck(h, r, in, id); m != "" {
-			e.add("number", m)
+			field := spec.rowCheckField
+			if field == "" {
+				field = "number"
+			}
+			e.add(field, m)
 		}
 	}
 	if !e.ok() {
@@ -754,9 +891,13 @@ func (h *Handler) UIEntityStore(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		uargs = append(uargs, db.Now(), id)
+		before := h.rowAttrs(r.Context(), spec.table, id)
 		if _, err := h.App.DB.ExecContext(r.Context(), "UPDATE `"+spec.table+"` SET "+strings.Join(sets, ", ")+", updated_at = ? WHERE id = ?", uargs...); err != nil {
 			app.JSONError(w, http.StatusInternalServerError, err.Error())
 			return
+		}
+		if m := entityModels[key]; m != "" {
+			h.auditUpdate(r, spec.table, m, id, before)
 		}
 		app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": spec.label + " updated.", "id": id}, false)
 		return
@@ -771,7 +912,25 @@ func (h *Handler) UIEntityStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	newID, _ := res.LastInsertId()
+	if m := entityModels[key]; m != "" {
+		h.auditCreate(r, spec.table, m, newID)
+	}
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": spec.label + " created.", "id": newID}, false)
+}
+
+// entityModels maps generic entity keys to the upstream Observable model names
+// (empty = not logged upstream).
+var entityModels = map[string]string{
+	"vlans":                      "Vlan",
+	"locations":                  "Location",
+	"cabinets":                   "Cabinet",
+	"vendors":                    "Vendor",
+	"infrastructures":            "Infrastructure",
+	"irrdb-configs":              "IrrdbConfig",
+	"network-info":               "NetworkInfo",
+	"console-servers":            "ConsoleServer",
+	"console-server-connections": "ConsoleServerConnection",
+	"cust-kit":                   "CustomerEquipment",
 }
 
 func hasKey(in map[string]any, k string) bool {
@@ -792,15 +951,22 @@ func (h *Handler) UIEntityDelete(w http.ResponseWriter, r *http.Request) {
 		app.JSONNotFound(w, r)
 		return
 	}
+	before := h.rowAttrs(r.Context(), spec.table, id)
+	if spec.preDelete != nil {
+		if m := spec.preDelete(h, r, id); m != "" {
+			app.JSON(w, http.StatusUnprocessableEntity, map[string]any{"success": false, "message": m}, false)
+			return
+		}
+	}
 	// Referential integrity guards mirroring upstream "in use" checks.
 	inUse := map[string]string{
 		"vlan":           "SELECT COUNT(*) FROM vlaninterface WHERE vlanid = ?",
 		"location":       "SELECT COUNT(*) FROM cabinet WHERE locationid = ?",
-		"cabinet":        "SELECT COUNT(*) FROM switch WHERE cabinetid = ?",
-		"vendor":         "SELECT COUNT(*) FROM switch WHERE vendorid = ?",
 		"infrastructure": "SELECT (SELECT COUNT(*) FROM vlan WHERE infrastructureid = ?) + (SELECT COUNT(*) FROM switch WHERE infrastructure = ?) + (SELECT COUNT(*) FROM cust WHERE infrastructure = ?)",
 		"irrdbconfig":    "SELECT COUNT(*) FROM cust WHERE irrdb = ?",
 		"contact_group":  "SELECT COUNT(*) FROM contact_to_group WHERE contact_group_id = ?",
+		"cabinet":        "(SELECT COUNT(*) FROM switch WHERE cabinetid = ?) + (SELECT COUNT(*) FROM console_server WHERE cabinet_id = ?) + (SELECT COUNT(*) FROM custkit WHERE cabinetid = ?)",
+		"vendor":         "(SELECT COUNT(*) FROM switch WHERE vendorid = ?) + (SELECT COUNT(*) FROM console_server WHERE vendor_id = ?)",
 	}
 	if q, ok := inUse[spec.table]; ok {
 		var n int
@@ -826,6 +992,9 @@ func (h *Handler) UIEntityDelete(w http.ResponseWriter, r *http.Request) {
 	if derr != nil {
 		app.JSON(w, http.StatusUnprocessableEntity, map[string]any{"success": false, "message": spec.label + " is in use and cannot be deleted."}, false)
 		return
+	}
+	if m := entityModels[key]; m != "" {
+		h.auditDelete(r, m, id, before)
 	}
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": spec.label + " deleted."}, false)
 }

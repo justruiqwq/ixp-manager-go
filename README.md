@@ -117,9 +117,47 @@ tools/i18n-*.py/mjs Chinese dictionary generator / t() codemod
   (duplicate name/tag per infrastructure), facilities, racks, vendors, infrastructures and IRRDB
   sources — each with upstream-equivalent validation and referential "in use" checks.
 
+* **Users & contacts**: user CRUD (email check, welcome / resend welcome e-mail, 2FA reset,
+  customer-to-user membership), forgot / reset password and forgot-username pages with the
+  upstream password policy; contact CRUD with group membership; contact groups.
+* **Interfaces**: three-step provisioning wizard (customer / VLAN / switch port → IPv4 + IPv6 →
+  review), the full editor (physical interfaces incl. LAG / fan-out, VLAN interfaces with
+  duplicate-to-VLAN, sFlow receivers, configured MACs) and cascading delete.
+* **Core bundles**: wizard creating bundle + both virtual interfaces + links, add / delete links,
+  edit, delete (CoreLink::deleteObject semantics).
+* **Addresses**: IPv4 / IPv6 pools (add network, free-address picker, delete), configured and
+  learned MAC address screens.
+* **Facilities**: console servers, console server connections (per-server port uniqueness,
+  serial settings) and colocated customer equipment.
+* **Operations screens**: login history (per user / membership and per-user detail), the change
+  log viewer fed by an audit trail equivalent to `IXP\Traits\Observable` (every create / update /
+  delete of the observed models is written to `log` with the model's attributes), the global
+  search (IPv4 / IPv6 / MAC / AS / AS-macro / @user / email / `PPP-n` / `xc:` / wildcard),
+  the IRRDB summary and per-customer ASN / prefix lists with asynchronous updates, and the
+  **Settings** screen editing `.env` through the `ixp_fe_settings.php` panel definitions
+  (Laravel rule subset, inverted DISABLED keys, `.env` rewritten line-by-line like
+  `DotEnvWriter`, configuration reloaded live).
+* **Statistics**: member graph wall, member drill-down, league table, utilisation and P2P table.
+* **Customer actions**: logo upload (resized to 80 px, sharded under `public/logos`), welcome
+  e-mail (upstream template), delete with recap and `CustomerAggregator::deleteObject` semantics.
+* **Patch panel e-mails**: connect / cease / info / LoA mails from the upstream templates with
+  the LoA PDF (built-in text PDF writer) and public port files attached; LoA PDF download.
+* **Utilities**: IX-F compare, validation suites (`Basic`, cache, UI features, contact groups,
+  patch panels, grapher backends, security, scheduler, Nagios, AS112, RPKI / routers, PeeringDB,
+  ixpmanager.org registration, latest version).
+
 ## Not yet ported
 
-The validation suites (`validator:run` covers the core checks only), patch-panel LoA emails
-(`EmailController`), customer logo upload, welcome emails, user / contact / core-bundle /
-console-server / customer-equipment CRUD screens, and the virtual-interface provisioning wizard
-(interfaces are provisioned through API v4 as before).
+The PHP-specific checks of the validation suites (PHP version / extensions) are replaced by their
+Go equivalents; skins / Blade view overrides do not apply to the SPA. Everything else above is
+feature-complete with the PHP app's 7.4.1 UI.
+
+### Playwright flows
+
+`tools/e2e/*.mjs` drive the SPA end-to-end (login, navigation, Chinese UI, customer / user /
+contact / router / switch / infrastructure CRUD, interfaces, core bundles, facilities, logs,
+search, settings, statistics, validation, patch panel e-mails). Run them against a demo instance:
+
+```
+cd tools/e2e && npm install && node crud4.mjs http://127.0.0.1:8080
+```

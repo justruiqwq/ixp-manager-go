@@ -1,7 +1,8 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Download, Eye, File as FileIcon, Pencil, Plus, Split, Trash2, MoveRight, Upload, Lock, Unlock } from "lucide-react";
+import { ArrowLeft, Download, Eye, File as FileIcon, Pencil, Plus, Split, Trash2, MoveRight, Upload, Lock, Unlock, Mail } from "lucide-react";
+import { PortEmailDialog, PPP_EMAIL_TYPES } from "@/pages/admin/patch-panel-email";
 import { toast } from "sonner";
 import { api, get, post } from "@/lib/api";
 import { PageHeader, StatusBadge, EmptyState, CardSection, DetailList, SearchInput } from "@/components/app/page";
@@ -531,6 +532,7 @@ export function PortView({ id, superUser }: { id: number; superUser: boolean }) 
   const qc = useQueryClient();
   const { data, isLoading } = useQuery<{ ppp: PortDetail["ppp"]; histories: PPPHistory[] }>({ queryKey: ["patch-panel-port-view", String(id), superUser], queryFn: () => get(`/api/v4/ui/patch-panel-port/${id}/view`) });
   const [expanded, setExpanded] = useState<number | null>(null);
+  const [emailType, setEmailType] = useState<number | null>(null);
   const dl = useDownload();
   if (isLoading || !data) return <Skeleton className="h-64 w-full" />;
   const p = data.ppp;
@@ -557,7 +559,12 @@ export function PortView({ id, superUser }: { id: number; superUser: boolean }) 
   return (
     <div className="space-y-4">
       <DetailList items={rows} />
-      {p.loa_code && <Button variant="outline" size="sm" asChild><a href={`/api/v4/ui/patch-panel-port/${id}/loa?download=1`}>{t("Download LoA")}</a></Button>}
+      <div className="flex flex-wrap gap-2">
+        {p.loa_code && <Button variant="outline" size="sm" asChild><a href={`/api/v4/ui/patch-panel-ports/${id}/loa.pdf`}>{t("Download LoA (PDF)")}</a></Button>}
+        {p.loa_code && <Button variant="outline" size="sm" asChild><a href={`/api/v4/ui/patch-panel-port/${id}/loa`} target="_blank" rel="noreferrer">{t("View LoA")}</a></Button>}
+        {p.customer && superUser && Object.entries(PPP_EMAIL_TYPES).map(([k, label]) => <Button key={k} variant="outline" size="sm" onClick={() => setEmailType(Number(k))}><Mail />{t(label)}</Button>)}
+      </div>
+      <PortEmailDialog portId={id} type={emailType} onClose={() => setEmailType(null)} />
       <PortFiles portId={id} files={p.files ?? []} superUser={superUser} onChanged={refresh} />
       {superUser && (
         <div className="space-y-2">

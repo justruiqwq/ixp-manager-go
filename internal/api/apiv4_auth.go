@@ -77,6 +77,7 @@ func (h *Handler) Layer2AddressStore(w http.ResponseWriter, r *http.Request) {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditCreate(r, "l2address", "Layer2Address", l2.ID)
 	if urlParam(r, "showFeMessage") != "" {
 		app.PushAlert(r.Context(), "MAC address created.", app.AlertSuccess)
 	}
@@ -116,10 +117,12 @@ func (h *Handler) Layer2AddressDelete(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	oldMAC := l2.MACFormatted(":")
+	l2Before := h.rowAttrs(r.Context(), "l2address", id)
 	if err := h.App.Store.Interfaces.DeleteLayer2Address(r.Context(), id); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditDelete(r, "Layer2Address", id, l2Before)
 	_ = oldMAC
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "MAC address deleted."}, false)
 }
@@ -188,9 +191,13 @@ func (h *Handler) CustomerNotesCreate(w http.ResponseWriter, r *http.Request) {
 		Note:       r.FormValue("note"),
 		Private:    r.FormValue("public") == "",
 	}
-	if _, err := h.App.DB.ExecContext(r.Context(), "INSERT INTO cust_notes (customer_id, private, title, note, created_at, updated_at) VALUES (?,?,?,?,NOW(),NOW())", cn.CustomerID, cn.Private, cn.Title, cn.Note); err != nil {
+	res, err := h.App.DB.ExecContext(r.Context(), "INSERT INTO cust_notes (customer_id, private, title, note, created_at, updated_at) VALUES (?,?,?,?,NOW(),NOW())", cn.CustomerID, cn.Private, cn.Title, cn.Note)
+	if err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if nid, _ := res.LastInsertId(); nid != 0 {
+		h.auditCreate(r, "cust_notes", "CustomerNote", nid)
 	}
 	var id int64
 	_ = h.App.DB.GetContext(r.Context(), &id, "SELECT LAST_INSERT_ID()")
@@ -213,10 +220,12 @@ func (h *Handler) CustomerNotesUpdate(w http.ResponseWriter, r *http.Request) {
 	title := htmlEscape(r.FormValue("title"))
 	note := htmlEscape(r.FormValue("note"))
 	private := r.FormValue("public") == ""
+	noteBefore := h.rowAttrs(r.Context(), "cust_notes", cn.ID)
 	if _, err := h.App.DB.ExecContext(r.Context(), "UPDATE cust_notes SET title=?, note=?, private=?, updated_at=NOW() WHERE id=?", title, note, private, cn.ID); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditUpdate(r, "cust_notes", "CustomerNote", cn.ID, noteBefore)
 	u := app.UserFrom(r.Context())
 	if u != nil {
 		u.SetPref(fmt.Sprintf("notes.last_read.%d", cn.CustomerID), time.Now().UTC().Format("2006-01-02 15:04:05"))
@@ -232,10 +241,12 @@ func (h *Handler) CustomerNotesDelete(w http.ResponseWriter, r *http.Request) {
 		app.JSONNotFound(w, r)
 		return
 	}
+	noteBefore := h.rowAttrs(r.Context(), "cust_notes", cn.ID)
 	if _, err := h.App.DB.ExecContext(r.Context(), "DELETE FROM cust_notes WHERE id = ?", cn.ID); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditDelete(r, "CustomerNote", cn.ID, noteBefore)
 	app.JSON(w, http.StatusOK, map[string]int64{"noteid": cn.ID}, false)
 }
 

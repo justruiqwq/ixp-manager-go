@@ -130,6 +130,9 @@ func (h *Handler) UIUserStore(w http.ResponseWriter, r *http.Request) {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if mid := h.membershipID(r, u.ID, custID); mid != 0 {
+		h.auditCreate(r, "customer_to_users", "CustomerToUser", mid)
+	}
 	h.App.Log.Info(fmt.Sprintf("%s created a user with ID %d", us.Username.String, u.ID))
 	// Welcome email with a password reset link.
 	if h.App.Store.PasswordResets != nil {
@@ -223,7 +226,9 @@ func (h *Handler) UIUserUpdate(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		before := h.rowAttrs(r.Context(), "customer_to_users", m.ID)
 		_ = h.App.Store.Users.UpdateMembershipPrivs(r.Context(), m.ID, privs)
+		h.auditUpdate(r, "customer_to_users", "CustomerToUser", m.ID, before)
 	}
 	h.App.Log.Info(fmt.Sprintf("%s updated a user with ID %d", us.Username.String, u.ID))
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": "User updated"}, false)
@@ -240,8 +245,10 @@ func (h *Handler) UIUserDelete(w http.ResponseWriter, r *http.Request) {
 	_, _ = h.App.DB.ExecContext(r.Context(), "DELETE FROM api_keys WHERE user_id = ?", u.ID)
 	ms, _ := h.App.Store.Users.Memberships(r.Context(), u.ID)
 	for _, m := range ms {
+		before := h.rowAttrs(r.Context(), "customer_to_users", m.ID)
 		_, _ = h.App.DB.ExecContext(r.Context(), "DELETE FROM user_logins WHERE customer_to_user_id = ?", m.ID)
 		_ = h.App.Store.Users.RemoveMembership(r.Context(), m.ID)
+		h.auditDelete(r, "CustomerToUser", m.ID, before)
 	}
 	_, _ = h.App.DB.ExecContext(r.Context(), "DELETE FROM app_passwords_last_logins WHERE id IN (SELECT id FROM app_passwords WHERE user_id = ?)", u.ID)
 	_, _ = h.App.DB.ExecContext(r.Context(), "DELETE FROM app_passwords WHERE user_id = ?", u.ID)
@@ -381,4 +388,11 @@ func (h *Handler) UICustomerToUserDelete(w http.ResponseWriter, r *http.Request)
 	}
 	h.App.Log.Info(fmt.Sprintf("%s deleted a customer_to_user (%d)", us.Username.String, m.ID))
 	app.JSON(w, http.StatusOK, map[string]any{"success": true, "message": msg, "customer_id": m.CustomerID}, false)
+}
+
+// membershipID returns the customer_to_users id for a user / customer pair (0 if none).
+func (h *Handler) membershipID(r *http.Request, userID, custID int64) int64 {
+	var id int64
+	_ = h.App.DB.GetContext(r.Context(), &id, "SELECT id FROM customer_to_users WHERE user_id = ? AND customer_id = ? ORDER BY id LIMIT 1", userID, custID)
+	return id
 }

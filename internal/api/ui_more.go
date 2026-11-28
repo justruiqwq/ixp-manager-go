@@ -51,6 +51,7 @@ func (h *Handler) UICustomerNoteCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := res.LastInsertId()
+	h.auditCreate(r, "cust_notes", "CustomerNote", id)
 	if u != nil {
 		u.SetPref(fmt.Sprintf("notes.last_read.%d", custID), time.Now().UTC().Format("2006-01-02 15:04:05"))
 		_ = h.App.Store.Users.SavePrefs(r.Context(), u)
@@ -71,10 +72,12 @@ func (h *Handler) UICustomerNoteUpdate(w http.ResponseWriter, r *http.Request) {
 		app.JSONNotFound(w, r)
 		return
 	}
+	noteBefore := h.rowAttrs(r.Context(), "cust_notes", noteID)
 	if _, err := h.App.DB.ExecContext(r.Context(), "UPDATE cust_notes SET title = ?, note = ?, private = ?, updated_at = ? WHERE id = ?", in.Title, in.Note, !in.Public, db.Now(), noteID); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditUpdate(r, "cust_notes", "CustomerNote", noteID, noteBefore)
 	if u := app.UserFrom(r.Context()); u != nil {
 		u.SetPref(fmt.Sprintf("notes.last_read.%d", custID), time.Now().UTC().Format("2006-01-02 15:04:05"))
 		_ = h.App.Store.Users.SavePrefs(r.Context(), u)
@@ -85,10 +88,12 @@ func (h *Handler) UICustomerNoteUpdate(w http.ResponseWriter, r *http.Request) {
 // UICustomerNoteDelete is POST /api/v4/ui/customers/{id}/notes/{nid}/delete.
 func (h *Handler) UICustomerNoteDelete(w http.ResponseWriter, r *http.Request) {
 	custID, noteID := paramInt(r, "id"), paramInt(r, "nid")
+	noteBefore := h.rowAttrs(r.Context(), "cust_notes", noteID)
 	if _, err := h.App.DB.ExecContext(r.Context(), "DELETE FROM cust_notes WHERE id = ? AND customer_id = ?", noteID, custID); err != nil {
 		app.JSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.auditDelete(r, "CustomerNote", noteID, noteBefore)
 	app.JSON(w, http.StatusOK, map[string]bool{"ok": true}, false)
 }
 

@@ -275,6 +275,10 @@ func Build(a *app.App, opt Options) http.Handler {
 		r.Get("/api/v4/ui/dashboard", h.UIDashboard)
 		r.Get("/api/v4/ui/locations", h.UILocations)
 		r.Get("/api/v4/ui/vlans", h.UIVlans)
+		// Statistics (members / member drill-down / P2P table) for any logged-in user.
+		r.Get("/api/v4/ui/statistics/members", h.UIStatisticsMembers)
+		r.Get("/api/v4/ui/statistics/member/{id}", h.UIStatisticsMember)
+		r.Get("/api/v4/ui/statistics/p2p-table", h.UIStatisticsP2pTable)
 	})
 	r.Group(func(r chi.Router) {
 		r.Use(a.Session, a.RememberCookie, a.CSRF, a.APIAuth, a.AssertPrivilege(3))
@@ -284,6 +288,15 @@ func Build(a *app.App, opt Options) http.Handler {
 		r.Post("/api/v4/ui/customers", h.UICustomerStore)
 		r.Post("/api/v4/ui/customers/{id}", h.UICustomerStore)
 		r.Post("/api/v4/ui/customers/{id}/billing-registration", h.UICustomerBilling)
+		r.Get("/api/v4/ui/customers/{id}/logo", h.UICustomerLogo)
+		r.Post("/api/v4/ui/customers/{id}/logo", h.UICustomerLogoUpload)
+		r.Post("/api/v4/ui/customers/{id}/logo/delete", h.UICustomerLogoDelete)
+		r.Get("/api/v4/ui/customers/{id}/welcome-email", h.UICustomerWelcomeEmail)
+		r.Post("/api/v4/ui/customers/{id}/welcome-email/send", h.UICustomerWelcomeEmailSend)
+		r.Get("/api/v4/ui/customers/{id}/delete-recap", h.UICustomerDeleteRecap)
+		r.Post("/api/v4/ui/customers/{id}/delete", h.UICustomerDelete)
+		r.Get("/api/v4/ui/ixf-compare", h.UIIxfCompare)
+		r.Post("/api/v4/ui/ixf-compare", h.UIIxfCompare)
 		r.Get("/api/v4/ui/users", h.UIUsers)
 		r.Get("/api/v4/ui/virtual-interfaces", h.UIVirtualInterfaces)
 		r.Get("/api/v4/ui/routers", h.UIRouters)
@@ -296,6 +309,24 @@ func Build(a *app.App, opt Options) http.Handler {
 		r.Get("/api/v4/ui/irrdb-configs", h.UIIrrdbConfigs)
 		r.Get("/api/v4/ui/network-info", h.UINetworkInfo)
 		r.Get("/api/v4/ui/contact-groups", h.UIContactGroups)
+		r.Get("/api/v4/ui/console-servers", h.UIConsoleServers)
+		r.Get("/api/v4/ui/console-server-connections", h.UIConsoleServerConnections)
+		r.Get("/api/v4/ui/cust-kit", h.UICustKit)
+		r.Get("/api/v4/ui/options/{name}", h.UISelectOptions)
+		r.Get("/api/v4/ui/logs", h.UILogs)
+		r.Get("/api/v4/ui/logs/{id}", h.UILog)
+		r.Get("/api/v4/ui/login-history", h.UILoginHistory)
+		r.Get("/api/v4/ui/login-history/{id}", h.UILoginHistoryUser)
+		r.Get("/api/v4/ui/search", h.UISearch)
+		r.Get("/api/v4/ui/settings", h.UISettings)
+		r.Post("/api/v4/ui/settings", h.UISettingsUpdate)
+		r.Get("/api/v4/ui/validation", h.UIValidation)
+		r.Get("/api/v4/ui/validation/{suite}", h.UIValidation)
+		r.Get("/api/v4/ui/statistics/league-table", h.UIStatisticsLeagueTable)
+		r.Get("/api/v4/ui/statistics/utilisation", h.UIStatisticsUtilisation)
+		r.Get("/api/v4/ui/irrdb/summary", h.UIIrrdbSummary)
+		r.Get("/api/v4/ui/irrdb/{cust}/{type}/{protocol}", h.UIIrrdbList)
+		r.Post("/api/v4/ui/irrdb/{cust}/{type}/{protocol}/update", h.UIIrrdbUpdate)
 		r.Post("/api/v4/ui/customers/{id}/notes", h.UICustomerNoteCreate)
 		r.Post("/api/v4/ui/customers/{id}/notes/{nid}", h.UICustomerNoteUpdate)
 		r.Post("/api/v4/ui/customers/{id}/notes/{nid}/delete", h.UICustomerNoteDelete)
@@ -419,6 +450,9 @@ func Build(a *app.App, opt Options) http.Handler {
 		r.Get("/api/v4/ui/patch-panel-ports", h.UIPatchPanelPorts)
 		r.Get("/api/v4/ui/patch-panel-ports/{id}", h.UIPatchPanelPort)
 		r.Post("/api/v4/ui/patch-panel-ports/{id}", h.UIPatchPanelPortUpdate)
+		r.Get("/api/v4/ui/patch-panel-ports/{id}/email/{type}", h.UIPatchPanelPortEmail)
+		r.Post("/api/v4/ui/patch-panel-ports/{id}/email/{type}/send", h.UIPatchPanelPortEmailSend)
+		r.Get("/api/v4/ui/patch-panel-ports/{id}/loa.pdf", h.UIPatchPanelLoaPDF)
 		r.Post("/api/v4/ui/patch-panel-ports/{id}/status/{status}", h.UIPatchPanelPortStatus)
 		r.Post("/api/v4/ui/patch-panel-ports/{id}/notes", h.UIPatchPanelPortNotes)
 		r.Get("/api/v4/ui/patch-panel-ports/{id}/move-form", h.UIPatchPanelPortMoveForm)
@@ -483,6 +517,12 @@ func Build(a *app.App, opt Options) http.Handler {
 			r.Get("/skins/*", func(w http.ResponseWriter, r *http.Request) { fileServer.ServeHTTP(w, r) })
 			r.Get("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, public+"/favicon.ico") })
 		}
+	}
+
+	// Member logos (uploaded through the customer overview; LogoController).
+	if opt.BaseDir != "" {
+		logos := http.FileServer(http.Dir(opt.BaseDir + "/public/logos"))
+		r.Get("/logos/*", func(w http.ResponseWriter, r *http.Request) { http.StripPrefix("/logos/", logos).ServeHTTP(w, r) })
 	}
 
 	// Health probe.
