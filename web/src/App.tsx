@@ -29,6 +29,11 @@ import { LogsPage, LoginHistoryPage, LoginHistoryUserPage } from "@/pages/admin/
 import { SettingsPage } from "@/pages/admin/settings";
 import { ValidationPage } from "@/pages/admin/validation";
 import { IxfComparePage } from "@/pages/admin/ixf-compare";
+import { PeeringManagerPage } from "@/pages/peering-manager";
+import { useParams as useRouteParams } from "react-router-dom";
+import { RsFilterCustomersPage, RsFilterListPage } from "@/pages/admin/rs-filters";
+import { PhysicalInterfacesPage, VlanInterfacesPage, SflowReceiversPage, RouterStatusPage, LogosPage } from "@/pages/admin/lists2";
+import { IxpRegistrationPage, ContentPage, FilteredPrefixesPage, WeathermapPage, UnreadNotesPage } from "@/pages/misc2";
 import { IrrdbSummaryPage, IrrdbListPage } from "@/pages/admin/irrdb";
 import { MembersStatsPage, MemberStatsPage, LeagueTablePage, UtilisationPage, P2pTablePage } from "@/pages/statistics-pages";
 import { LookingGlassPage } from "@/pages/looking-glass";
@@ -69,6 +74,12 @@ function Admin() {
   return <Outlet />;
 }
 
+/** Legacy URL /admin/users/new/{cust}: open the user create wizard pre-selected on the customer. */
+function UserWizardRedirect() {
+  const { cust } = useRouteParams();
+  return <Navigate to={`/admin/users?create=1&cust=${cust ?? ""}`} replace />;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -89,6 +100,8 @@ export default function App() {
         <Route path="/admin/interfaces/:id" element={<InterfaceEditorPage />} />
         <Route path="/admin/core-bundles" element={<CoreBundlesPage />} />
         <Route path="/admin/users" element={<UsersPage />} />
+        <Route path="/admin/users/new" element={<UsersPage />} />
+        <Route path="/admin/users/new/:cust" element={<UserWizardRedirect />} />
         <Route path="/admin/routers" element={<RoutersPage />} />
         <Route path="/admin/routers/:id" element={<RouterDetailPage />} />
         <Route path="/admin/switches" element={<SwitchesPage />} />
@@ -130,10 +143,27 @@ export default function App() {
         <Route path="/statistics/members/:id" element={<MemberStatsPage />} />
         <Route path="/statistics/p2p-table" element={<P2pTablePage />} />
         <Route path="/search" element={<SearchPage />} />
+        <Route path="/peering-manager" element={<PeeringManagerPage />} />
+        <Route path="/rs-filtering" element={<RsFilterListPage member />} />
+        <Route path="/filtered-prefixes" element={<FilteredPrefixesPage />} />
+        <Route path="/filtered-prefixes/:cust" element={<FilteredPrefixesPage />} />
+        <Route path="/weathermap" element={<WeathermapPage />} />
+        <Route path="/weathermap/:id" element={<WeathermapPage />} />
+        <Route path="/public-content/:page" element={<ContentPage publicPage />} />
+        <Route path="/content/:priv/:page" element={<ContentPage />} />
         <Route path="/admin/logs" element={<LogsPage />} />
         <Route path="/admin/settings" element={<SettingsPage />} />
         <Route path="/admin/validation" element={<ValidationPage />} />
         <Route path="/admin/utils/ixf-compare" element={<IxfComparePage />} />
+        <Route path="/admin/ixp-registration" element={<IxpRegistrationPage />} />
+        <Route path="/admin/logos" element={<LogosPage />} />
+        <Route path="/admin/customer-note/unread" element={<UnreadNotesPage />} />
+        <Route path="/admin/physical-interfaces" element={<PhysicalInterfacesPage />} />
+        <Route path="/admin/vlan-interfaces" element={<VlanInterfacesPage />} />
+        <Route path="/admin/sflow-receivers" element={<SflowReceiversPage />} />
+        <Route path="/admin/routers/status" element={<RouterStatusPage />} />
+        <Route path="/admin/rs-filters" element={<RsFilterCustomersPage />} />
+        <Route path="/admin/rs-filters/:cust" element={<RsFilterListPage />} />
         <Route path="/admin/login-history" element={<LoginHistoryPage />} />
         <Route path="/admin/login-history/:id" element={<LoginHistoryUserPage />} />
         <Route path="/looking-glass" element={<LookingGlassPage />} />

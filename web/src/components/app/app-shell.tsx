@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Building2, Users, Network, Router as RouterIcon, Cable, Layers, MapPin, Archive, Cpu,
   KeyRound, Activity, LogOut, ChevronRight, LayoutDashboard, PanelsTopLeft, Moon, Sun,
-  Contact, Globe, BookOpen, UserCircle2, ChevronsUpDown, ArrowLeftRight, FolderOpen, FileText, Languages, Server, Terminal, History, ScrollText, Settings2, ShieldCheck, GitCompareArrows,
+  Contact, Globe, BookOpen, UserCircle2, ChevronsUpDown, ArrowLeftRight, FolderOpen, FileText, Languages, Server, Terminal, History, ScrollText, Settings2, ShieldCheck, GitCompareArrows, Globe2, Image as ImageIcon, Bell, Filter, ShieldAlert, Map,
 } from "lucide-react";
 import { GlobalSearch } from "@/pages/search";
 import { toast } from "sonner";
@@ -27,6 +27,8 @@ interface NavItem {
   end?: boolean;
   children?: { to: string; label: string; admin?: boolean }[];
   admin?: boolean;
+  /** custAdmin: customer admins (and superusers) only. */
+  custAdmin?: boolean;
   disabled?: (cfg: NavConfig) => boolean;
   hidden?: boolean;
 }
@@ -44,15 +46,24 @@ const NAV: NavItem[] = [
       { to: "/admin/customers?associate=1", label: t("Associates") },
       { to: "/admin/interfaces", label: t("Interfaces") },
       { to: "/admin/core-bundles", label: t("Core bundles") },
+      { to: "/admin/rs-filters", label: t("Route Server Filters") },
     ],
   },
   { to: "/admin/users", label: t("Users"), icon: Users, admin: true },
-  { to: "/admin/routers", label: t("Routers"), icon: RouterIcon, admin: true },
+  { to: "/admin/routers", label: t("Routers"), icon: RouterIcon, admin: true,
+    children: [
+      { to: "/admin/routers", label: t("Routers") },
+      { to: "/admin/routers/status", label: t("Router status") },
+    ],
+  },
   {
     to: "/admin/switches", label: t("Switches"), icon: Cable, admin: true,
     children: [
       { to: "/admin/switches", label: t("Switches") },
       { to: "/admin/switches/ports", label: t("Switch Ports") },
+      { to: "/admin/physical-interfaces", label: t("Physical interfaces") },
+      { to: "/admin/vlan-interfaces", label: t("VLAN interfaces") },
+      { to: "/admin/sflow-receivers", label: t("sFlow receivers") },
       { to: "/admin/ip-addresses", label: t("IP Addresses") },
       { to: "/admin/layer2-addresses", label: t("Configured MACs") },
       { to: "/admin/mac-addresses", label: t("Learned MACs") },
@@ -91,6 +102,9 @@ const NAV: NavItem[] = [
   { to: "/admin/settings", label: t("Settings"), icon: Settings2, admin: true, disabled: (c) => c.disabled["settings"] },
   { to: "/admin/validation", label: t("Validation"), icon: ShieldCheck, admin: true },
   { to: "/admin/utils/ixf-compare", label: t("IX-F Compare"), icon: GitCompareArrows, admin: true },
+  { to: "/admin/ixp-registration", label: t("Register your IXP"), icon: Globe2, admin: true, hidden: true },
+  { to: "/admin/logos", label: t("Member logos"), icon: ImageIcon, admin: true, hidden: true, disabled: (c) => c.disabled["logo"] },
+  { to: "/admin/customer-note/unread", label: t("Unread notes"), icon: Bell, admin: true, hidden: true },
   { to: "/docstore", label: t("Documents"), icon: FileText, admin: true, hidden: true, disabled: (c) => c.disabled["docstore"] },
   { to: "/docstorec", label: t("Member documents"), icon: FileText, disabled: (c) => c.disabled["docstore_customer"] },
   { to: "/statistics", label: t("Statistics"), icon: Activity, disabled: (c) => c.disabled["statistics"],
@@ -103,6 +117,9 @@ const NAV: NavItem[] = [
     ],
   },
   { to: "/peering-manager", label: t("Peering Manager"), icon: ArrowLeftRight, disabled: (c) => c.disabled["peering-manager"] },
+  { to: "/rs-filtering", label: t("Route Server Filters"), icon: Filter, disabled: (c) => c.disabled["rs-filters"], custAdmin: true },
+  { to: "/filtered-prefixes", label: t("Filtered prefixes"), icon: ShieldAlert, disabled: (c) => c.disabled["filtered-prefixes"] },
+  { to: "/weathermap", label: t("Weathermap"), icon: Map, disabled: (c) => c.disabled["weathermap"] },
   { to: "/looking-glass", label: t("Looking Glass"), icon: Globe, disabled: (c) => c.disabled["lg"] },
   { to: "/profile", label: t("My Account"), icon: UserCircle2, end: true },
   { to: "/profile/api-keys", label: t("API Keys"), icon: KeyRound },
@@ -112,7 +129,7 @@ export function AppShell({ navConfig }: { navConfig: NavConfig }) {
   const { user, logout, switchCustomer } = useSession();
   const isSuper = useIsSuper();
   const location = useLocation();
-  const items = NAV.filter((n) => !n.hidden).filter((n) => !n.admin || isSuper).filter((n) => !(n.disabled && n.disabled(navConfig)));
+  const items = NAV.filter((n) => !n.hidden).filter((n) => !n.admin || isSuper).filter((n) => !n.custAdmin || isSuper || (user?.privs ?? 0) >= 2).filter((n) => !(n.disabled && n.disabled(navConfig)));
 
   const title = (() => {
     const item = items.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to.split("?")[0])));
@@ -253,6 +270,7 @@ function UserMenu({ user, onLogout, onSwitch }: { user: ReturnType<typeof useSes
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => navigate("/profile")}><UserCircle2 />{t("Profile")}</DropdownMenuItem>
           <DropdownMenuItem onClick={() => navigate("/profile/api-keys")}><KeyRound />{t("API Keys")}</DropdownMenuItem>
+          {((user?.privs ?? 0) >= 3) && <DropdownMenuItem onClick={() => navigate("/admin/customer-note/unread")}><Bell />{t("Unread notes")}</DropdownMenuItem>}
         </DropdownMenuGroup>
         {user && user.customers.length > 1 && (
           <>

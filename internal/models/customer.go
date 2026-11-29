@@ -355,12 +355,37 @@ func (j *JSON) Scan(v any) error {
 	return nil
 }
 
-// MarshalJSON emits the raw object.
+// MarshalJSON emits the raw object. An empty object encodes as [] exactly like
+// PHP's array cast (json_encode of an empty array) so API v4 output matches.
 func (j JSON) MarshalJSON() ([]byte, error) {
 	if j == nil {
 		return []byte("null"), nil
 	}
-	return json.Marshal(map[string]any(j))
+	if len(j) == 0 {
+		return []byte("[]"), nil
+	}
+	return json.Marshal(phpEmptyObjects(map[string]any(j)))
+}
+
+// phpEmptyObjects rewrites empty maps to empty slices recursively, matching
+// PHP's json_encode of arrays decoded with assoc=true (Laravel array casts).
+func phpEmptyObjects(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		if len(x) == 0 {
+			return []any{}
+		}
+		for k, e := range x {
+			x[k] = phpEmptyObjects(e)
+		}
+		return x
+	case []any:
+		for i, e := range x {
+			x[i] = phpEmptyObjects(e)
+		}
+		return x
+	}
+	return v
 }
 
 // UnmarshalJSON parses the raw object.

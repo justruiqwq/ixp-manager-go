@@ -20,13 +20,15 @@ import (
 // variables).
 type Env struct {
 	vars map[string]string
+	// path is the .env file the variables were read from ("" when none).
+	path string
 }
 
 // LoadDotEnv reads path (if it exists) and returns an Env layered under the
 // current process environment. A missing file is not an error: the process
 // environment alone may be sufficient (as is the case in CI).
 func LoadDotEnv(path string) (*Env, error) {
-	e := &Env{vars: map[string]string{}}
+	e := &Env{vars: map[string]string{}, path: path}
 	if path != "" {
 		f, err := os.Open(path)
 		if err == nil {
@@ -229,3 +231,6 @@ func (e *Env) StringSlice(key string, def []string) []string {
 	}
 	return out
 }
+
+// Path returns the .env file the environment was loaded from ("" when none).
+func (e *Env) Path() string { return e.path }

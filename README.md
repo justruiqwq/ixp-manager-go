@@ -142,22 +142,41 @@ tools/i18n-*.py/mjs Chinese dictionary generator / t() codemod
   e-mail (upstream template), delete with recap and `CustomerAggregator::deleteObject` semantics.
 * **Patch panel e-mails**: connect / cease / info / LoA mails from the upstream templates with
   the LoA PDF (built-in text PDF writer) and public port files attached; LoA PDF download.
-* **Utilities**: IX-F compare, validation suites (`Basic`, cache, UI features, contact groups,
+* **Utilities**: IX-F compare, ixpmanager.org registration, validation suites (`Basic`, cache, UI features, contact groups,
   patch panels, grapher backends, security, scheduler, Nagios, AS112, RPKI / routers, PeeringDB,
-  ixpmanager.org registration, latest version).
+  ixpmanager.org registration, latest version), weathermap pages, static content pages
+  (`<base>/public/content/{priv}/{page}.html`, default support page), member logo gallery.
+* **Peering Manager** (`/peering-manager`): members grouped as potential / potential-bilateral / peered /
+  rejected / ignored from the route-server BGP session data, request-peering e-mails from the upstream
+  template (send / mark sent / send to me, test mode), per-peer notes and flags.
+* **Route server filters (UI edition)**: admin list of customers with production rules, per-customer staged
+  vs production tables with add / edit / enable / reorder / delete, revert and commit, and the member-facing
+  `/rs-filtering` page for customer admins. Filtered-prefixes page (`/filtered-prefixes`) via Bird's Eye.
+* **Customer notes**: unread-notes page and "mark all as read", watch / unwatch per customer and per note,
+  notes marked read when viewing a customer. **Profile**: customer-note notification preference and
+  mailing-list subscriptions (`MAILINGLISTS_ENABLED`, `MAILINGLISTS_LISTS` JSON or
+  `<base>/config/mailinglists.json`).
+* **Standalone lists**: physical interfaces, VLAN interfaces, sFlow receivers, private-VLAN view,
+  orphaned-interfaces toggle, router status page with pause / resume / reset-timestamps.
+* **CLI parity**: every `artisan` command of 7.4.1 now has a Go equivalent, including
+  `mailing-list:init / get-subscribers / sync-script`, `grapher:email-port-utilisations /
+  email-ports-with-counts / email-traffic-deltas` (PNG graphs attached), `grapher:upload-daily-p2p`,
+  `customer:update-global-max-prefixes`, `update:max-prefixes-7.1.0`, `update:reset-mysql-views`,
+  `upgrade:cleanup-expunged-patch-panel-files` and the `vagrant:generate-*` development tools.
 
 ## Not yet ported
 
-The PHP-specific checks of the validation suites (PHP version / extensions) are replaced by their
-Go equivalents; skins / Blade view overrides do not apply to the SPA. Everything else above is
-feature-complete with the PHP app's 7.4.1 UI.
+Laravel-specific tooling only: Horizon, Telescope, Blade skins / view overrides, the `phpinfo` page and
+the PHP extension checks (replaced by their Go equivalents in the validation suites). Everything else in
+the PHP app's 7.4.1 routes, menus and console commands has a Go counterpart.
 
 ### Playwright flows
 
 `tools/e2e/*.mjs` drive the SPA end-to-end (login, navigation, Chinese UI, customer / user /
 contact / router / switch / infrastructure CRUD, interfaces, core bundles, facilities, logs,
-search, settings, statistics, validation, patch panel e-mails). Run them against a demo instance:
+search, settings, statistics, validation, patch panel e-mails, Peering Manager, route server
+filters, notes, profile, lists, registration, content). Run them against a demo instance:
 
 ```
-cd tools/e2e && npm install && node crud4.mjs http://127.0.0.1:8080
+cd tools/e2e && npm install && node crud8.mjs http://127.0.0.1:8080
 ```

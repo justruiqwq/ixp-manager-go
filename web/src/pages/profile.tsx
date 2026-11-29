@@ -6,6 +6,7 @@ import { get, post } from "@/lib/api";
 import { useSession } from "@/context/session";
 import { PageHeader, StatusBadge, DetailList, CardSection, EmptyState } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -73,7 +74,59 @@ export function ProfilePage() {
         </div>
         <Button className="mt-4" size="sm" onClick={savePassword} disabled={!current || !password}>{t("Change password")}</Button>
       </CardSection>
+      <NotificationPreferences />
     </>
+  );
+}
+
+interface ProfileOptions { mailing_lists_enabled: boolean; mailing_lists: { key: string; name: string; desc: string; email: string; archive: string }[]; subscriptions: Record<string, string>; notify: string }
+
+/** Customer-note notification preference and mailing list subscriptions (upstream profile page). */
+function NotificationPreferences() {
+  const qc = useQueryClient();
+  const { data } = useQuery<ProfileOptions>({ queryKey: ["profile-options"], queryFn: () => get<ProfileOptions>("/api/v4/ui/profile/options") });
+  const [notify, setNotify] = useState<string>("");
+  const [subs, setSubs] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (data) { setNotify(data.notify || "all"); setSubs(Object.fromEntries(data.mailing_lists.map((l) => [l.key, data.subscriptions[l.key] === "1"]))); } }, [data]);
+  const saveNotify = async () => {
+    setBusy(true);
+    try { const r = await post<{ message: string }>("/api/v4/ui/profile/notification", { notify }); toast.success(t(r.message ?? "Notification preference updated.")); qc.invalidateQueries({ queryKey: ["profile-options"] }); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  const saveLists = async () => {
+    setBusy(true);
+    try {
+      const body: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(subs)) body[`ml_${k}`] = v;
+      const r = await post<{ message: string }>("/api/v4/ui/profile/mailing-lists", body);
+      toast.success(t(r.message ?? "Mailing list subscriptions updated."));
+      qc.invalidateQueries({ queryKey: ["profile-options"] });
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:max-w-4xl">
+      <CardSection title={t("Customer notes notification")} description={t("Receive e-mail notifications when customer notes are created or updated.")}>
+        <div className="space-y-2 text-sm">
+          {([["all", "All notes"], ["watched", "Watched customers / notes only"], ["none", "No notifications"]] as [string, string][]).map(([v, l]) => (
+            <label key={v} className="flex items-center gap-2"><input type="radio" name="notify" value={v} checked={notify === v} onChange={() => setNotify(v)} />{t(l)}</label>
+          ))}
+        </div>
+        <Button className="mt-3" size="sm" onClick={saveNotify} disabled={busy}>{t("Save notification preference")}</Button>
+      </CardSection>
+      <CardSection title={t("Mailing lists")} description={data?.mailing_lists_enabled ? t("Subscriptions are synced with the mailing list server within 12 hours.") : t("Mailing list subscriptions is not enabled.")}>
+        {data?.mailing_lists_enabled && (
+          <>
+            <div className="space-y-3 text-sm">
+              {data!.mailing_lists.map((l) => (
+                <label key={l.key} className="flex items-start gap-2"><Checkbox className="mt-0.5" checked={!!subs[l.key]} onCheckedChange={(x) => setSubs((p) => ({ ...p, [l.key]: !!x }))} /><span><span className="font-medium">{l.name}</span>{l.desc ? <span className="text-muted-foreground"> — {l.desc}</span> : null}{l.archive ? <a className="block text-xs hover:underline" href={l.archive} target="_blank" rel="noreferrer">{t("Archive")}</a> : null}</span></label>
+              ))}
+              {data!.mailing_lists.length === 0 && <p className="text-muted-foreground">{t("No mailing lists configured.")}</p>}
+            </div>
+            <Button className="mt-3" size="sm" onClick={saveLists} disabled={busy}>{t("Save mailing list subscriptions")}</Button>
+          </>
+        )}
+      </CardSection>
+    </div>
   );
 }
 

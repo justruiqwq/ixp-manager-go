@@ -236,7 +236,8 @@ export function UsersPage() {
   const custFilter = params.get("customer");
   const { data: cfg } = useQuery<{ disabled: Record<string, boolean>; two_factor_enabled?: boolean }>({ queryKey: ["config"], queryFn: () => get("/api/v4/ui/config") });
   const [q, setQ] = useState("");
-  const [create, setCreate] = useState(false);
+  // /admin/users/new?cust=<id> opens the create wizard straight away (upstream user@create-wizard/{cust}).
+  const [create, setCreate] = useState(params.get("create") === "1" || window.location.pathname.endsWith("/new"));
   const [editing, setEditing] = useState<UserListRow | null>(null);
   const [add, setAdd] = useState(false);
   const { data } = useQuery<UserListRow[]>({ queryKey: ["users"], queryFn: () => get<UserListRow[]>("/api/v4/ui/users") });
@@ -269,7 +270,7 @@ export function UsersPage() {
         <NewButton label={t("New user")} onClick={() => setCreate(true)} />
       </>} />
       <DataTable columns={columns} data={rows} empty={<EmptyState title={t("No users")} />} toolbar={<SearchInput value={q} onChange={setQ} placeholder={t("Filter by name, username, email or customer…")} />} />
-      <UserCreateDialog open={create} onClose={() => setCreate(false)} custId={custFilter ? Number(custFilter) : undefined} />
+      <UserCreateDialog open={create} onClose={() => setCreate(false)} custId={custFilter ? Number(custFilter) : params.get("cust") ? Number(params.get("cust")) : undefined} />
       <UserEditDialog open={!!editing} user={editing} onClose={() => setEditing(null)} />
       <UserAddToCustomerDialog open={add} onClose={() => setAdd(false)} custId={custFilter ? Number(custFilter) : undefined} />
     </>

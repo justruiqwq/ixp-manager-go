@@ -1,7 +1,7 @@
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, RefreshCw, Split, Trash2 } from "lucide-react";
+import { Link2Off, Pencil, Plus, RefreshCw, Split, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, get, post } from "@/lib/api";
 import { t } from "@/i18n";
@@ -442,15 +442,18 @@ export function InterfacesPage() {
   const [q, setQ] = useState("");
   const [cust, setCust] = useState("");
   const [create, setCreate] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const orphaned = searchParams.get("orphaned") === "1";
   const { data } = useQuery<any[]>({ queryKey: ["vis"], queryFn: () => get<any[]>("/api/v4/ui/virtual-interfaces") });
   const { data: customers } = useQuery<any[]>({ queryKey: ["customers", "list"], queryFn: () => get<any[]>("/api/v4/ui/customers") });
   const byId = useMemo(() => new Map((customers ?? []).map((c) => [c.id, c])), [customers]);
   const rows = useMemo(() => (data ?? []).filter((vi) => {
     if (cust && String(vi.custid) !== cust) return false;
+    if (orphaned && (vi.PhysicalInterfaces ?? []).length > 0) return false;
     if (!q) return true;
     const c = byId.get(vi.custid);
     return [vi.name, vi.description, c?.name, c?.shortname, String(c?.autsys), String(vi.id), ...vi.PhysicalInterfaces.flatMap((p: any) => [p.Switcher?.name, p.SwitchPort?.name, p.SwitchPort?.ifName])].some((f) => f?.toLowerCase().includes(q.toLowerCase()));
-  }), [data, q, byId, cust]);
+  }), [data, q, byId, cust, orphaned]);
   const del = async (id: number) => {
     if (!confirm(t("Delete this {what}?", { what: t("virtual interface") }))) return;
     try { const r = await post<{ success?: boolean; message: string }>(`/api/v4/ui/virtual-interfaces/${id}/delete`); if (r.success === false) { toast.error(t(r.message)); return; } toast.success(t(r.message)); qc.invalidateQueries({ queryKey: ["vis"] }); } catch (e) { toast.error((e as Error).message); }
@@ -461,6 +464,7 @@ export function InterfacesPage() {
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput value={q} onChange={setQ} placeholder={t("Filter by member, ASN, switch or port…")} />
         <Select value={cust || NONE} onValueChange={(x) => setCust(x === NONE ? "" : x)}><SelectTrigger aria-label={t("Customer")} className="h-8 w-56 bg-background"><SelectValue placeholder={t("All customers")} /></SelectTrigger><SelectContent><SelectItem value={NONE}>{t("All customers")}</SelectItem>{(customers ?? []).map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.formatted_name ?? c.name}</SelectItem>)}</SelectContent></Select>
+        <Button variant={orphaned ? "secondary" : "outline"} size="sm" className="h-8" onClick={() => { const u = new URLSearchParams(searchParams); if (orphaned) u.delete("orphaned"); else u.set("orphaned", "1"); setSearchParams(u, { replace: true }); }}>{orphaned ? <><Link2Off />{t("Showing orphaned interfaces")}</> : t("Orphaned interfaces only")}</Button>
       </div>
       <div className="mt-4 space-y-4">
         {rows.map((vi) => (

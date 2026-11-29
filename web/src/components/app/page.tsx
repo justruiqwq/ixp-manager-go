@@ -102,7 +102,7 @@ export function StatusBadge({ tone = "default", children, className }: { tone?: 
 // EmptyState
 // ---------------------------------------------------------------------------
 
-export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+export function EmptyState({ title, description, action }: { title: string; description?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-10 text-center">
       <Inbox className="mb-3 size-8 text-muted-foreground/50" />

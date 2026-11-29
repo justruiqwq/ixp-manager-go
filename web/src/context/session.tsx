@@ -35,7 +35,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (query.isLoading || pending2fa) return;
     const path = window.location.pathname;
-    if (!user && !path.startsWith("/login") && !path.startsWith("/password/")) {
+    if (!user && !path.startsWith("/login") && !path.startsWith("/password/") && !path.startsWith("/public-content")) {
       navigate(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`, { replace: true });
     }
   }, [user, query.isLoading, pending2fa, navigate]);

@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, Mail, MapPin, Receipt, Building2, Pencil, Trash2 } from "lucide-react";
 import { get, post } from "@/lib/api";
 import type { CustomerDetail, CustomerNote } from "@/lib/types";
@@ -26,7 +26,13 @@ import { t } from "@/i18n";
 
 export function CustomerDetailPage() {
   const { id } = useParams();
+  const [search] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const tabParam = search.get("tab");
   const { data: c, isLoading, refetch } = useQuery<CustomerDetail>({ queryKey: ["customer", id], queryFn: () => get<CustomerDetail>(`/api/v4/ui/customers/${id}`), enabled: !!id });
+  // Mark this customer's notes as read (upstream overview JS pings customer-note/ping).
+  useEffect(() => { if (id) get(`/admin/api/v4/customer-note/ping/${id}`).catch(() => {}); }, [id]);
   if (isLoading || !c) return <div className="space-y-3"><Skeleton className="h-8 w-80" /><Skeleton className="h-64" /></div>;
 
   const breadcrumbs = [{ label: t("Customers"), href: "/admin/customers" }, { label: c.shortname }];
@@ -47,7 +53,7 @@ export function CustomerDetailPage() {
           </>
         }
       />
-      <Tabs defaultValue="overview">
+      <Tabs value={tabParam || "overview"} onValueChange={(v) => { const u = new URLSearchParams(location.search); u.set("tab", v); navigate({ pathname: location.pathname, search: u.toString() }, { replace: true }); }}>
         <TabsList>
           <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
           <TabsTrigger value="interfaces">{t("Interfaces")} <Badge variant="secondary" className="ml-1">{(c.interfaces ?? []).reduce((n, vi) => n + (vi.PhysicalInterfaces ?? []).length, 0)}</Badge></TabsTrigger>
@@ -233,6 +239,12 @@ function UsersTable({ c, onChanged }: { c: CustomerDetail; onChanged?: () => voi
 }
 
 function NotesTab({ custId, notes, onChanged }: { custId: number; notes: CustomerNote[]; onChanged: () => void }) {
+  const qc = useQueryClient();
+  const { data: prefs } = useQuery<{ customer_watching: Record<string, string>; note_watching: Record<string, string> }>({ queryKey: ["profile-options"], queryFn: () => get("/api/v4/ui/profile/options") });
+  const watchingAll = !!prefs?.customer_watching?.[String(custId)];
+  const toggleWatch = async (path: string) => {
+    try { const r = await get<string>(path); toast.success(t(r === "Unwatch" || r === "Unwatch All" ? "Watching for note changes" : "No longer watching for note changes")); qc.invalidateQueries({ queryKey: ["profile-options"] }); } catch (e) { toast.error((e as Error).message); }
+  };
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const [isPublic, setIsPublic] = useState(false);
@@ -283,6 +295,9 @@ function NotesTab({ custId, notes, onChanged }: { custId: number; notes: Custome
         </CardContent>
       </Card>
       <div className="space-y-3">
+        <div className="flex justify-end">
+          <Button size="sm" variant="outline" onClick={() => toggleWatch(`/admin/api/v4/customer-note/notify-toggle/customer/${custId}`)}>{watchingAll ? t("Unwatch All") : t("Watch All")}</Button>
+        </div>
         {notes.map((n) => (
           <Card key={n.id}>
             <CardContent className="pt-5">
@@ -293,6 +308,7 @@ function NotesTab({ custId, notes, onChanged }: { custId: number; notes: Custome
                 </div>
                 <div className="flex shrink-0 gap-1">
                   <Button size="sm" variant="ghost" onClick={() => preview(n)}>{t("Preview")}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => toggleWatch(`/admin/api/v4/customer-note/notify-toggle/note/${n.id}`)}>{prefs?.note_watching?.[String(n.id)] ? t("Unwatch") : t("Watch")}</Button>
                   <Button size="sm" variant="ghost" onClick={() => { setEditing(n); setTitle(n.title); setNote(n.note); setIsPublic(!n.private); }}>{t("Edit")}</Button>
                   <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove(n)}>{t("Delete")}</Button>
                 </div>

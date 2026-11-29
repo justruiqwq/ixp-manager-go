@@ -222,10 +222,10 @@ func TranslateCommunity(c string) string {
 
 // FilteredPrefix is one filtered prefix with reasons and routers.
 type FilteredPrefix struct {
-	Prefix  string
-	Reasons []string
-	Routers []string
-	FoundAt map[string]time.Time
+	Prefix  string               `json:"prefix"`
+	Reasons []string             `json:"reasons"`
+	Routers []string             `json:"routers"`
+	FoundAt map[string]time.Time `json:"found_at"`
 }
 
 // lcResponse models Bird's Eye routes/lc-zwild output.

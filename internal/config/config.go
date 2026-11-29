@@ -1,7 +1,9 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -315,11 +317,12 @@ type PeeringMatrixLAN struct {
 }
 
 type Weathermap struct {
-	Name   string
-	Menu   string
-	URL    string
-	Width  int
-	Height int
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
+	Menu   string `json:"menu"`
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
 }
 
 type GrapherConfig struct {
@@ -705,7 +708,7 @@ func (c *Config) fill(e *Env, baseDir string) {
 	c.IXPTools.BillingUpdatesNotify = "accounts1@example.com"
 	c.IXPTools.RIRRipePassword = "supersecret"
 	c.IXPTools.Weathermap = []Weathermap{{
-		Name: "Weathermap for Peering LAN 1", Menu: "Weathermap - LAN 1",
+		ID: 1, Name: "Weathermap for Peering LAN 1", Menu: "Weathermap - LAN 1",
 		URL: "https://www.example.com/weathermap-lan1-plain.html", Width: 900, Height: 1200,
 	}}
 	c.IXPTools.Logger.Email.From = "ixp-logger@example.com"
@@ -803,12 +806,31 @@ func (c *Config) fill(e *Env, baseDir string) {
 	c.Mail.AlertsRecipientName = e.StringOpt("IDENTITY_ALERTS_NAME", "IXP Manager Alerts")
 
 	// ---- mailing lists ----
-	c.MailLists.Enabled = false
+	// Mailing lists: upstream reads config/mailinglists.php; here the lists are
+	// provided as JSON in MAILINGLISTS_LISTS, e.g.
+	//   [{"name":"members","desc":"Members list","email":"members@example.com","archive":"https://..."}]
+	c.MailLists.Enabled = e.Bool("MAILINGLISTS_ENABLED", false)
 	c.MailLists.Lists = map[string]MailingList{}
+	if raw := e.StringOpt("MAILINGLISTS_LISTS", ""); strings.TrimSpace(raw) != "" {
+		var lists []MailingList
+		if err := json.Unmarshal([]byte(raw), &lists); err == nil {
+			for _, l := range lists {
+				if l.Name != "" {
+					c.MailLists.Lists[l.Name] = l
+				}
+			}
+		}
+	} else if lists := loadMailingListsFile(e.Path(), baseDir); len(lists) > 0 {
+		c.MailLists.Lists = lists
+		c.MailLists.Enabled = e.Bool("MAILINGLISTS_ENABLED", true)
+	}
 	c.MailLists.Mailman.ListMembers = "/usr/local/mailman/bin/list_members"
 	c.MailLists.Mailman.AddMembers = "/usr/local/mailman/bin/add_members -r - -w n -a n"
 	c.MailLists.Mailman.RemoveMembers = "/usr/local/mailman/bin/remove_members -f - -n -N"
 	c.MailLists.Mailman.ChangePw = "/usr/local/mailman/bin/withlist -q -l -r changepw"
+	c.MailLists.Mailman.ListMembers = e.StringOpt("MAILINGLISTS_MAILMAN_LIST_MEMBERS", c.MailLists.Mailman.ListMembers)
+	c.MailLists.Mailman.AddMembers = e.StringOpt("MAILINGLISTS_MAILMAN_ADD_MEMBERS", c.MailLists.Mailman.AddMembers)
+	c.MailLists.Mailman.RemoveMembers = e.StringOpt("MAILINGLISTS_MAILMAN_REMOVE_MEMBERS", c.MailLists.Mailman.RemoveMembers)
 
 	// ---- session / cache / queue ----
 	c.Session.Driver = e.StringOpt("SESSION_DRIVER", "file")
@@ -966,3 +988,29 @@ func (d DBConfig) DSN() string {
 }
 
 var _ = fmt.Sprintf
+
+// loadMailingListsFile reads a JSON mailing list definition from
+// <base>/config/mailinglists.json when present.
+func loadMailingListsFile(envPath, baseDir string) map[string]MailingList {
+	for _, dir := range []string{baseDir, filepath.Dir(envPath)} {
+		if dir == "" {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, "config", "mailinglists.json"))
+		if err != nil {
+			continue
+		}
+		var lists []MailingList
+		if err := json.Unmarshal(raw, &lists); err != nil {
+			continue
+		}
+		out := map[string]MailingList{}
+		for _, l := range lists {
+			if l.Name != "" {
+				out[l.Name] = l
+			}
+		}
+		return out
+	}
+	return nil
+}

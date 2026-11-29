@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { get } from "@/lib/api";
 import type { UserListRow, RouterRow, SwitchRow, VlanRow } from "@/lib/types";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader, DataTable, SearchInput, StatusBadge, EmptyState } from "@/components/app/page";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatDate, formatRelative, ROUTER_TYPE, PRIVS_SHORT, formatMac } from "@/lib/format";
@@ -123,8 +124,10 @@ export function VlansPage() {
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<Record<string, unknown> | "new" | null>(null);
   const [q, setQ] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scope = searchParams.get("private") === "1" ? "private" : "all";
   const { data } = useQuery<VlanRow[]>({ queryKey: ["vlans"], queryFn: () => get<VlanRow[]>("/api/v4/ui/vlans") });
-  const rows = useMemo(() => (data ?? []).filter((v) => !q || [v.name, v.config_name ?? "", String(v.number)].some((f) => f.toLowerCase().includes(q.toLowerCase()))), [data, q]);
+  const rows = useMemo(() => (data ?? []).filter((v) => (scope === "private" ? v.private : true) && (!q || [v.name, v.config_name ?? "", String(v.number)].some((f) => f.toLowerCase().includes(q.toLowerCase())))), [data, q, scope]);
   const columns: ColumnDef<VlanRow, unknown>[] = [
     { accessorKey: "name", header: t("Name"), cell: ({ row }) => <span className="font-medium">{row.original.name}{row.original.private ? <StatusBadge tone="secondary" className="ml-2">{t("private")}</StatusBadge> : null}{!row.original.export_to_ixf ? <StatusBadge tone="outline" className="ml-2">{t("not exported")}</StatusBadge> : null}</span> },
     { accessorKey: "number", header: t("Tag") },
@@ -138,7 +141,7 @@ export function VlansPage() {
   ];
   return (
     <>
-      <PageHeader title={t("VLANs")} description={t("Peering and private VLANs.")} actions={<NewButton label={t("New VLAN")} onClick={() => setDialog("new")} />} />
+      <PageHeader title={scope === "private" ? t("Private VLANs") : t("VLANs")} description={t("Peering and private VLANs.")} actions={<><ToggleGroup type="single" value={scope} onValueChange={(v) => { if (v) { const u = new URLSearchParams(searchParams); if (v === "private") u.set("private", "1"); else u.delete("private"); setSearchParams(u, { replace: true }); } }} variant="outline" size="sm"><ToggleGroupItem value="all">{t("All VLANs")}</ToggleGroupItem><ToggleGroupItem value="private">{t("Private VLANs")}</ToggleGroupItem></ToggleGroup><NewButton label={t("New VLAN")} onClick={() => setDialog("new")} /></>} />
       <DataTable columns={[...columns, { id: "actions", header: "", enableSorting: false, cell: ({ row }) => <RowActions onEdit={() => setDialog(row.original as unknown as Record<string, unknown>)} onDelete={async () => { if (await deleteEntity(`/api/v4/ui/vlans/${row.original.id}/delete`, t("VLAN"))) qc.invalidateQueries({ queryKey: ["vlans"] }); }} /> }]} data={rows} empty={<EmptyState title={t("No VLANs")} />} toolbar={<SearchInput value={q} onChange={setQ} />} />
       <SimpleEntityDialog entity="vlans" open={dialog !== null} row={dialog === "new" ? null : dialog} onClose={() => { setDialog(null); qc.invalidateQueries({ queryKey: ["vlans"] }); }} />
     </>

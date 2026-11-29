@@ -35,6 +35,7 @@ func Register(root *cobra.Command, factory AppFactory) {
 	add(root, factory, validatorRun)
 	add(root, factory, scheduleRun, switchSNMPPoll, switchReindexIfIndex, rirGenerateObject)
 	add(root, factory, helpdeskUpdateOrganisations)
+	add(root, factory, mailingListGetSubscribers, mailingListInit, mailingListSyncScript, grapherEmailPortUtilisations, grapherEmailPortsWithCounts, grapherEmailTrafficDeltas, grapherUploadDailyP2p, customerUpdateGlobalMaxPrefixes, updateMaxPrefixes710, updateResetMysqlViews, upgradeCleanupExpungedPatchPanelFiles, vagrantGenerateBirdseyeConfigurations, vagrantGenerateClientRouterConfigurations)
 	add(root, factory, atlasUpdateProbes, atlasCreateMeasurements, atlasRunMeasurements, atlasUpdateMeasurements, atlasCompleteRequests, atlasStopAll, atlasScheduleRun)
 	registerInProcessImplementations()
 }

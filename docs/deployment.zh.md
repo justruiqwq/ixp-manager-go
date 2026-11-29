@@ -171,6 +171,15 @@ chmod 750 /opt/ixpmmanager/storage /opt/ixpmmanager/public/logos
 # MAIL_MAILER=log for test environments (mail is only logged, not sent)
 
 
+## 6.4 邮件列表与静态内容（可选）
+
+* **邮件列表订阅**（成员资料页）：设置 `MAILINGLISTS_ENABLED=true`，并用 `MAILINGLISTS_LISTS`（JSON 数组，
+  字段 `name`/`desc`/`email`/`archive`，`name` 即列表句柄）或在 `<base>/config/mailinglists.json` 定义列表；
+  Mailman 命令路径可用 `MAILINGLISTS_MAILMAN_LIST_MEMBERS` / `_ADD_MEMBERS` / `_REMOVE_MEMBERS` 覆盖。
+  同步脚本：`bin/ixpm mailing-list:sync-script --sh`。
+* **静态内容页**：把 `<base>/public/content/0/<page>.html` 放进去即可通过 `/public-content/<page>` 访问
+  （登录用户按权限级别使用 `/content/{priv}/{page}`）；未提供时 `/public-content/support` 使用内置默认页。
+
 ## 7. 运行
 
 ### 7.1 手动
